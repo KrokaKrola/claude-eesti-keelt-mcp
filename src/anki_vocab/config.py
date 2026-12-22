@@ -72,11 +72,11 @@ ADDON_META = COLLECTION.parent.parent / "addons21/124672614/meta.json"
 COLLECTION_PARTS = ("", "-wal", "-shm")
 
 EXPECTED_SCHEMA_VER = 18
-INDEX_VERSION = 8
+INDEX_VERSION = 9
 
 # Bump on any change to the parsing logic in lemma.py: otherwise the cache
 # silently serves analyses computed by the old code.
-LEMMATIZER_VERSION = 3
+LEMMATIZER_VERSION = 4
 
 # Index scope. Matching is on the '::' boundary, so 'A1' won't catch
 # a sibling branch with a similar prefix.

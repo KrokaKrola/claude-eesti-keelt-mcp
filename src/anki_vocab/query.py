@@ -160,6 +160,8 @@ class Hit:
     # Only for '~': where the learner saw the word and whether they said they know it.
     example: str | None = None
     marked_known: bool = False
+    # Only for '✗': the carded word this one is easily mistaken for.
+    not_same_as: str | None = None
 
 
 class Vocab:
@@ -264,7 +266,7 @@ class Vocab:
         will they learn it — and decides by where they saw it: a bare word
         recalls nothing.
         """
-        hits = [self.lookup(w) for w in words]
+        hits = [self._exact(w, self.lookup(w)) for w in words]
         for hit in hits:
             if hit.status == SEEN and hit.lemma:
                 hit.example = self._sample(hit.lemma)
@@ -272,6 +274,35 @@ class Vocab:
                     "select 1 from debt_skip where lemma = ?", (hit.lemma,)
                 ).fetchone())
         return hits
+
+    def _exact(self, word: str, hit: Hit) -> Hit:
+        """A dictionary form asked about must not be answered by another word.
+
+        'harjuma' was reported as a duplicate of harjutama, 'peatus' (a stop)
+        of peatuma: one is a possible form of the other. The word's own entry
+        wins; without one it is missing, with the look-alike named.
+        """
+        raw = word.strip().lower()
+        if hit.status != KNOWN or hit.lemma == raw:
+            return hit
+        own = self._row(raw)
+        carded = raw in self._headwords()
+        if own and (own.status == KNOWN or not carded):
+            own.query = word
+            return own
+        if carded or not self.lem.is_dictionary_form(raw):
+            return hit
+        return Hit(query=word, status=UNKNOWN, not_same_as=hit.lemma)
+
+    def _headwords(self) -> set[str]:
+        """Case is folded in Python: SQLite's lower() only knows ASCII."""
+        marks = ",".join("?" * len(WORD_CARD_NOTETYPES))
+        return {
+            headword.strip().lower() for (headword,) in self.con.execute(
+                f"select headword from entry where notetype in ({marks})",
+                WORD_CARD_NOTETYPES,
+            )
+        }
 
     # --- palette ----------------------------------------------------------
     def pool(
@@ -867,7 +898,8 @@ def format_check(hits: list[Hit]) -> str:
     lines = []
     for h in hits:
         if h.status == UNKNOWN:
-            lines.append(f"{h.query:<{width}} ✗")
+            other = f"  not the same word as {h.not_same_as}" if h.not_same_as else ""
+            lines.append(f"{h.query:<{width}} ✗{other}")
             continue
         if h.status == SEEN:
             # The tags here belong to someone else — the card whose example

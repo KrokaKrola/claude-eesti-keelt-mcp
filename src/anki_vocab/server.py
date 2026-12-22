@@ -777,7 +777,8 @@ def _checkable(vocab: Vocab, text: str) -> list[str]:
         "partitive, partitive plural — or just 3 of them when the partitive "
         "plural is not used in practice (mass noun: vesi, jahu, mesi, "
         "sool, või): a made-up 4th form is worse than none; 3 for a verb — "
-        "ma-/da-infinitive, mina-vorm; one form is enough for an invariant "
+        "ma-/da-infinitive, mina-vorm (3rd person if nobody says it about "
+        "themselves: sajab, toimub); one form is enough for an invariant "
         "word), ex (3 pairs "
         "['estonian example','russian'], example N shows form N; one pair is "
         "enough for an invariant word), sentence (pair ['new sentence', "
@@ -968,7 +969,8 @@ def _paradigm_lines(shown: str, paradigms: list[ekilex.Paradigm]) -> list[str]:
             tail = " — no partitive plural: send 3 forms"
         else:
             text = " / ".join(" ~ ".join(v) or "—" for v in forms)
-            tail = ""
+            tema = " ~ ".join(ekilex.tema_forms(paradigms)) if verb else ""
+            tail = f" (3rd person: {tema})" if tema else ""
         out.append(f"{shown} — {'verb' if verb else 'noun/adj'}: {text}{tail}")
     word = shown.split(" → ")[-1]
     plural = [p.slot("PlN") for p in paradigms]

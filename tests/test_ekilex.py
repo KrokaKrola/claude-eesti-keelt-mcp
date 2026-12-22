@@ -29,6 +29,17 @@ def test_wrong_verb_form_is_rejected_with_the_right_one():
     assert wrong == ["kuduma: 3-я форма (mina-vorm) 'kudun' — the dictionary has koon"]
 
 
+def test_third_person_passes_for_a_verb():
+    """Nobody says 'I rain': the cards hold sajab, the check demanded sajan."""
+    sadama = [Paradigm("sadama", "verb", {
+        "Sup": ["sadama"], "Inf": ["sadada"], "IndPrSg1": ["sajan"], "IndPrSg3": ["sajab"]})]
+    for form in ("sajab", "sajan"):
+        assert check_forms("sadama", True, ["sadama", "sadada", form],
+                           sadama, VERB_LABELS) == ([], [])
+    wrong, _ = check_forms("sadama", True, ["sadama", "sadada", "sadab"], sadama, VERB_LABELS)
+    assert wrong
+
+
 def test_mass_noun_cannot_get_a_fourth_form():
     wrong, _ = check_forms("keskküte", False,
                            ["Keskküte", "keskkütte", "keskkütet", "keskkütteid"],

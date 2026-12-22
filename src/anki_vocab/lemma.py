@@ -27,6 +27,8 @@ POS_CODES = {
     "союз": {"J"},
 }
 
+UNINFLECTED = {"наречие", "предлог", "послелог", "союз"}
+
 
 # Comparatives that can't be restored from the stem.
 _SUPPLETIVE = {"parem": "hea", "parim": "hea"}
@@ -64,6 +66,12 @@ class Lemmatizer:
                 lem = self.positive(lem)
             if lem and (lem, code) not in out:
                 out.append((lem, code))
+        # Vabamorf lists equal readings alphabetically, and 'harjutama' went
+        # to harjuma (to get used to): the verb's own infinitive first. Verbs
+        # only — for a noun this would make the genitive 'koha' a word.
+        if {code for _, code in out} == {"V"}:
+            own = entry.get("text", "").lower()
+            out.sort(key=lambda pair: pair[0] != own)
         return out
 
     def _read(self, word: str, disambiguate: bool) -> Analyses:
@@ -223,6 +231,15 @@ class Lemmatizer:
         ]
         return out
 
+    def is_dictionary_form(self, word: str) -> bool:
+        """Whether the word can be a headword itself, not only a form of one.
+
+        Frozen adverbs don't count: 'jalga' is listed, but it's jalg."""
+        key = word.strip().lower()
+        return self.in_dictionary(key) and any(
+            lem == key and code not in _FROZEN for lem, code in self.variants(key)
+        )
+
     def is_name(self, word: str) -> bool:
         """Proper name: all analyses are H (Tallinn, Eesti).
 
@@ -241,6 +258,9 @@ class Lemmatizer:
     def lemma(self, word: str, pos: str | None = None) -> str:
         """A single lemma. The card's POS tag disambiguates: first among
         the primary analyses, then among the other variants."""
+        if pos in UNINFLECTED:
+            # 'tasuta' is an adverb of its own, not a case form of tasu
+            return word.strip().lower()
         primary = self.analyses(word)
         if pos:
             codes = POS_CODES.get(pos, set())

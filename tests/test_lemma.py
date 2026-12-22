@@ -105,3 +105,22 @@ def test_context_resolves_what_a_lone_word_cannot(lem):
 def test_context_keeps_proper_names(lem):
     lemma, code = lem.sentence("Minu sõber on pärit Lätist".split())[-1]
     assert code == "H"
+@pytest.mark.parametrize("verb", ["harjutama", "soovitama", "kasvatama", "lõpetama"])
+def test_infinitive_is_its_own_lemma(lem, verb):
+    """'harjutama' (to practise) was filed under harjuma (to get used to)."""
+    assert lem.lemma(verb, "глагол") == verb
+
+
+def test_genitive_does_not_become_a_word_of_its_own(lem):
+    assert lem.sentence(["koha"])[0][0] == "koht"
+
+
+def test_adverb_card_is_not_filed_under_the_noun(lem):
+    assert lem.lemma("tasuta", "наречие") == "tasuta"
+    assert lem.lemma("Põhjuseta", "наречие") == "põhjuseta"
+
+
+def test_dictionary_form_excludes_frozen_adverbs_and_typos(lem):
+    assert lem.is_dictionary_form("harjuma") and lem.is_dictionary_form("peatus")
+    assert not lem.is_dictionary_form("jalga")
+    assert not lem.is_dictionary_form("samla")

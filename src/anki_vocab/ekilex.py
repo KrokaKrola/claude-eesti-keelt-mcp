@@ -241,11 +241,21 @@ def borrow_forms(
 PLURAL_OF = {"SgN": "PlN", "SgG": "PlG", "SgP": "PlP"}
 
 
+def tema_forms(paradigms: list[Paradigm]) -> list[str]:
+    return list(dict.fromkeys(
+        v for p in paradigms if p.word_class == "verb"
+        for v in p.slot("IndPrSg3") if v.endswith("b")
+    ))
+
+
 def allowed_forms(paradigms: list[Paradigm], verb: bool) -> list[list[str]]:
     """What's accepted at each card position: the canonical variants, and for
-    a noun's first three also the plural form of the same case."""
+    a noun's first three also the plural form of the same case, for a verb
+    the 3rd person: rain says sajab, not sajan."""
     allowed = canonical(paradigms, verb)
-    if not verb:
+    if verb:
+        allowed[2] += tema_forms(paradigms)
+    else:
         for i, code in enumerate(NOUN_CODES[:3]):
             for paradigm in paradigms:
                 allowed[i] += [

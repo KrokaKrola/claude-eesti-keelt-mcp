@@ -597,3 +597,32 @@ def test_sentence_only_word_comes_with_where_it_was_met(vocab):
     out = format_check(vocab.check(["kalastama"]))
     assert "~ seen 1×" in out and "«Ma kalastan jõel.»" in out
     assert "marked it known" in out and "not a duplicate" in out
+
+
+# --- a word is not answered for by its look-alike ---------------------------
+
+def test_lookalike_word_is_missing_not_a_duplicate(vocab):
+    """'peatus' (a stop) was reported as already carded because of peatuma."""
+    add_lemma(vocab.con, "peatuma")
+    hit = vocab.check(["peatus"])[0]
+    assert hit.status == UNKNOWN and hit.not_same_as == "peatuma"
+    assert "✗  not the same word as peatuma" in format_check([hit])
+
+
+def test_own_entry_wins_over_a_foreign_form(vocab):
+    """'kuid' (but) is also a form of kuu (moon)."""
+    add_lemma(vocab.con, "kuu")
+    add_lemma(vocab.con, "kuid", n_word=1)
+    vocab.con.execute("insert into form(form,lemma,note_id,slot) values ('kuid','kuu',50,'Form4')")
+    assert vocab.check(["kuid"])[0].lemma == "kuid"
+
+
+def test_inflected_query_still_finds_its_card(vocab):
+    hit = vocab.check(["jõe"])[0]
+    assert (hit.status, hit.lemma) == (KNOWN, "jõgi")
+
+
+def test_card_filed_under_another_lemma_is_still_found(vocab):
+    add_lemma(vocab.con, "kinnas")
+    vocab.con.execute("insert into form(form,lemma,note_id,slot) values ('kindad','kinnas',104,'Form1')")
+    assert vocab.check(["Kindad"])[0].status == KNOWN

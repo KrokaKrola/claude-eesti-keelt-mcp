@@ -58,6 +58,7 @@ def test_level_from_course_tail():
 
 def test_labels_by_pos_and_invariance():
     assert form_labels("глагол", ["ujuma", "ujuda", "ujun"])[2] == "3-я форма (mina-vorm)"
+    assert form_labels("глагол", ["sadama", "sadada", "sajab"])[2] == "3-я форма (tema-vorm)"
     assert form_labels("существительное", ["jõgi", "jõe", "jõge"])[1] == "2-я форма (генитив)"
     assert (
         form_labels("существительное", ["jõgi", "jõe", "jõge", "jõgesid"])[3]

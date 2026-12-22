@@ -48,6 +48,8 @@ VERB_LABELS = (
     "2-я форма (da-инфинитив)",
     "3-я форма (mina-vorm)",
 )
+# For a verb nobody says about themselves: sajab, toimub.
+TEMA_LABEL = "3-я форма (tema-vorm)"
 
 # These decline like nouns — and only they can have a fourth form, the
 # partitive plural. Everything else either conjugates (verb) and gets by
@@ -176,7 +178,11 @@ def form_labels(pos: str, forms: list[str]) -> tuple[str, ...] | None:
     """
     if len({f.strip().lower() for f in forms}) == 1:
         return None
-    labels = VERB_LABELS if pos == "глагол" else NOUN_LABELS
+    if pos != "глагол":
+        return NOUN_LABELS[: len(forms)]
+    labels = VERB_LABELS
+    if len(forms) == 3 and forms[2].strip().lower().endswith("b"):
+        labels = (*VERB_LABELS[:2], TEMA_LABEL)
     return labels[: len(forms)]
 
 
