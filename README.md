@@ -6,7 +6,7 @@ mostly from words you already know, flags words that are actually new, avoids
 duplicate cards, takes word forms from the EKI dictionary instead of guessing them,
 and writes finished topic cards straight into Anki.
 
-It's built for Russian speakers learning Estonian at A1–A2 level: cards carry Russian
+It's built for Russian speakers learning Estonian at A1–B1 level: cards carry Russian
 translations, and the note types and deck layout ship with the repo. See
 [Assumptions](#assumptions).
 
@@ -31,6 +31,15 @@ translations, and the note types and deck layout ship with the repo. See
   example contains a likely typo, or if the dictionary is unavailable (no API key, no
   network). The reply gives the reason. A word that no dictionary has can still be
   added once you confirm it. Responses are cached in the index.
+
+  If EKI has no form table for a noun, the forms come from the last part of the
+  compound (`kokakool` → `kool`) or from the singular (`kindad` → `kinnas`).
+- **Synonyms get distinct prompts.** The RU→ET card shows only the Russian field, so
+  `topic_write` refuses a translation that shares a meaning with another card unless it
+  has a hint in brackets: `шум (машины, техника)` for *müra*, `шум, гам (кричат люди)`
+  for *lärm*.
+- **Sentences follow your course.** Tell Claude which grammar you have covered, and new
+  sentences start using it. The list is kept between chats.
 - **Small context footprint.** The add-on's ~40 tool schemas (~15k tokens) are not
   loaded up front. `anki_tools` looks them up when they are needed and `anki_call`
   runs them.
@@ -39,7 +48,7 @@ translations, and the note types and deck layout ship with the repo. See
 
 | Tool | What it does |
 | --- | --- |
-| `vocab_check` | Is each word known, seen only in examples, or new? Lists the topics where it already appears. |
+| `vocab_check` | Is each word known, seen only in examples, or new? Lists the topics where it already appears. A look-alike (`harjuma` / `harjutama`) is not counted as a duplicate. |
 | `vocab_pool` | The palette: words to compose from, filtered by level, topic and part of speech, plus "forgotten" and "stale" hints. |
 | `text_check` | Coverage of draft sentences: unknown words, form → lemma pairs, and overused words. |
 | `word_forms` | Forms and existing examples of a word from your cards. |
@@ -48,7 +57,7 @@ translations, and the note types and deck layout ship with the repo. See
 | `topic_state` | What a topic deck already contains. |
 | `deck_find` | Find a deck by part of its name. |
 | `vocab_debt` / `vocab_debt_skip` | Words you keep seeing in examples but have no card for, and a way to mark them as known. |
-| `topic_write` | Validate a topic's words, expand them into notes for three subdecks, and write them to Anki. |
+| `topic_write` | Validate a topic's words (forms, typos, synonym prompts), expand them into notes for three subdecks, and write them to Anki. If anything is wrong, nothing is written and the reply says why. |
 | `anki_tools` / `anki_call` | Look up and run any tool of the Anki MCP Server add-on. |
 
 Tool responses are in English to save tokens. The server tells the model to answer

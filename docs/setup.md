@@ -122,7 +122,8 @@ schemas cost ~15k tokens in every conversation; anki-vocab already exposes them 
 The workflow lives in [`skills/anki-topic-cards/SKILL.md`](../skills/anki-topic-cards/SKILL.md).
 
 - **Claude Desktop / claude.ai:** zip the `skills/anki-topic-cards` folder and upload it
-  under Settings → Capabilities → Skills.
+  under Settings → Capabilities → Skills. After an update, upload it again and remove the
+  old copy: Claude uses the uploaded version, not the one in the repo.
 - **Claude Code:** copy or symlink the folder into `~/.claude/skills/`:
 
   ```sh
@@ -131,6 +132,11 @@ The workflow lives in [`skills/anki-topic-cards/SKILL.md`](../skills/anki-topic-
 
 The skill writes its reports to you in Russian and expects Russian translations on the
 cards. Edit `SKILL.md` if you want another language.
+
+Sentences stay at A2 level by default. When you cover a harder construction in your
+course, say so in any chat ("we've covered täisminevik"): Claude adds it to
+`covered-grammar.md` in the project folder and uses it from then on. The file is a plain
+list outside git, so you can also edit it by hand.
 
 ## 8. Try it
 
@@ -150,6 +156,10 @@ checks them, and writes the cards. Before writing for real you can ask for a dry
 | `cannot reach the add-on … Is Anki running?` | Open Anki, and check that the add-on is enabled under Tools → Add-ons. |
 | `note type '…' exists with different fields` | Rename your existing note type in Anki (Tools → Manage Note Types) and rerun setup, or adjust its fields to match [note-types.md](note-types.md). |
 | Claude Desktop doesn't show the tools | Check the absolute `uv` path in the config, quit Desktop fully and reopen. The logs are in `~/Library/Logs/Claude/mcp-server-anki-vocab.log`. |
+| `the EKI dictionary is unavailable` | Nothing was written. Check the Ekilex key (step 5) and your connection, then ask Claude to try again. |
+| `likely typo: … is in no dictionary` | Fix the spelling. If the word is right, tell Claude to add it anyway; its forms won't be checked. |
+| `the prompt … also fits …` | Another card has the same meaning. Claude should add a hint in brackets and retry. |
+| Changes after `git pull` don't show up | Quit Claude Desktop fully and reopen it. The first call may take longer while the index is rebuilt. |
 | Index looks empty | Your decks are outside `include_decks`. Run `uv run python -m anki_vocab.index --stats`. |
 
 The server also writes `data/server.log` (readable log) and `data/journal.jsonl` (every

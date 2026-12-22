@@ -11,10 +11,10 @@ Dictionary card for a word: translation, its forms, and three examples.
 
 | Field | Content | Example |
 | --- | --- | --- |
-| `Russian` | translation | река |
+| `Russian` | translation, with a hint in brackets if another card shares the meaning | река |
 | `Form1` | nominative / ma-infinitive | jõgi |
 | `Form2` | genitive / da-infinitive | jõe |
-| `Form3` | partitive / mina-vorm | jõge |
+| `Form3` | partitive / mina-vorm (tema-vorm for verbs like *sadama*: `sajab`) | jõge |
 | `Form4` | partitive plural (declinable words only; empty otherwise) | jõgesid |
 | `Ex1`, `Ex1ru` | example showing Form1, and its translation | Jõgi on suur. / Река большая. |
 | `Ex2`, `Ex2ru` | example showing Form2 | |
@@ -52,7 +52,11 @@ speech. Deck-03 notes get `lause` instead of the part of speech.
 ## Conventions the server relies on
 
 - **Form labels** in deck 02 are written in Russian, e.g. `1-я форма (номинатив)`.
-  The server generates them, so you never type them.
+  The server generates them, so you never type them. A verb's third form is labelled
+  `mina-vorm`, or `tema-vorm` when the 3rd person is given (`sajab`, `toimub`).
+- **Hints in brackets** in `Russian` tell synonyms apart: `клетка (для животных)` for
+  *puur*, `официант (не kelner)` for *ettekandja*. They are ignored when meanings are
+  compared, so an unhinted synonym is caught whatever the hint on the other card says.
 - **Part-of-speech tags** are Russian: `существительное`, `глагол`, `прилагательное`,
   `наречие`, `местоимение`, `числительное`. English tags (`noun`, `verb`, …) are
   understood when reading.
