@@ -73,7 +73,7 @@ ADDON_META = COLLECTION.parent.parent / "addons21/124672614/meta.json"
 COLLECTION_PARTS = ("", "-wal", "-shm")
 
 EXPECTED_SCHEMA_VER = 18
-INDEX_VERSION = 9
+INDEX_VERSION = 10
 
 # Bump on any change to the parsing logic in lemma.py: otherwise the cache
 # silently serves analyses computed by the old code.
@@ -86,6 +86,8 @@ COURSE = SETTINGS.get("course", "kursuse eesti keel::A2")
 INCLUDED_DECK_PREFIXES = tuple(SETTINGS.get("include_decks", [COURSE.split("::")[0]]))
 # Branches inside the scope to leave out (e.g. decks in older card formats).
 EXCLUDED_DECK_PREFIXES = tuple(SETTINGS.get("exclude_decks", []))
+# Example sentences on the cards of decks 01 and 02. Deck 03 always has its own.
+EXAMPLES = bool(SETTINGS.get("examples", True))
 
 
 def deck_in_scope(deck: str) -> bool:

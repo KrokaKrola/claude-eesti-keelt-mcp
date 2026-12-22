@@ -12,3 +12,7 @@
 
 # Branches inside include_decks to leave out, e.g. decks in other card formats.
 # exclude_decks = ["kursuse eesti keel::A1"]
+
+# Example sentences on the cards of decks 01 and 02. Set to false if you don't
+# read them; deck 03 keeps its sentence either way. Cards already in Anki don't change.
+# examples = true

@@ -261,6 +261,8 @@ class Lemmatizer:
         if pos in UNINFLECTED:
             # 'tasuta' is an adverb of its own, not a case form of tasu
             return word.strip().lower()
+        if pos and (own := self._without_clitic(word, POS_CODES.get(pos, set()))):
+            return own
         primary = self.analyses(word)
         if pos:
             codes = POS_CODES.get(pos, set())
@@ -268,6 +270,52 @@ class Lemmatizer:
                 if code in codes:
                     return lem
         return primary[0][0]
+
+    def _without_clitic(self, word: str, codes: set[str]) -> str | None:
+        """'puugi' on a card is the genitive of puuk (tick), not puu + gi:
+        that reading made puu (tree) known, with the gloss 'клещ'."""
+        key = word.strip().lower()
+        if not key.endswith(("gi", "ki")):
+            return None
+        try:
+            best = self.vm.analyze([key], disambiguate=True)
+            if not all(a["clitic"] for entry in best for a in entry.get("analysis", ())):
+                return None  # 'kurgi' is read as kurk already
+            raw = self.vm.analyze([key], disambiguate=False, guess=False, propername=False)
+        except Exception:
+            return None
+        return next((
+            _MARKERS_RE.sub("", a["lemma"]).lower()
+            for entry in raw for a in entry.get("analysis", ())
+            if not a["clitic"] and a["partofspeech"] in codes
+        ), None)
+
+    def compound_parts(self, word: str) -> list[str]:
+        """kinnisvara → kinnis, vara; kokakool → kokk, kool. Known words only."""
+        key = word.strip().lower()
+        try:
+            raw = self.vm.analyze([key], disambiguate=False, guess=False, propername=False)
+        except Exception:
+            return []
+        for entry in raw:
+            for a in entry.get("analysis", ()):
+                tokens = a["root_tokens"]
+                if a["lemma"] == key and len(tokens) > 1:
+                    return [p for t in tokens if (p := self._part_lemma(t))]
+        return []
+
+    def _part_lemma(self, token: str) -> str | None:
+        """The first part usually stands in the genitive: koka-, kooli-.
+        None for a stem that is no word by itself: magamis-."""
+        if not self.in_dictionary(token):
+            return None
+        raw = self.vm.analyze([token], disambiguate=False, guess=False, propername=False)
+        nouns = [
+            _MARKERS_RE.sub("", a["lemma"]).lower()
+            for entry in raw for a in entry.get("analysis", ())
+            if a["partofspeech"] in "SA"
+        ]
+        return token if token in nouns or not nouns else nouns[0]
 
     def lemmas(self, word: str) -> set[str]:
         """Candidates for looking a word up in the index.

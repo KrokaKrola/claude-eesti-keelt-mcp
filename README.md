@@ -27,8 +27,8 @@ translations, and the note types and deck layout ship with the repo. See
   Only anki-vocab is connected to Claude; it talks to the add-on itself.
 - **Forms come from the dictionary.** `word_paradigm` fetches canonical forms from the
   [EKI dictionary](https://ekilex.ee) (Ekilex API, the database behind Sõnaveeb), and
-  `topic_write` refuses to write if a card's forms disagree with it, if a word or an
-  example contains a likely typo, or if the dictionary is unavailable (no API key, no
+  `topic_write` refuses to write if a card's forms disagree with it, if a word or a
+  sentence contains a likely typo, or if the dictionary is unavailable (no API key, no
   network). The reply gives the reason. A word that no dictionary has can still be
   added once you confirm it. Responses are cached in the index.
 
@@ -40,6 +40,10 @@ translations, and the note types and deck layout ship with the repo. See
   for *lärm*.
 - **Sentences follow your course.** Tell Claude which grammar you have covered, and new
   sentences start using it. The list is kept between chats.
+- **Three forms by default.** The partitive plural goes on a card only for words people
+  say in it every day (*õunu*, *sõpru*).
+- **Related words.** Before writing, Claude shows words that help remember the new ones
+  (*haljastus* ← *haljas*, *kinnisvara* = *kinnis* + *vara*) and you pick which to learn too.
 - **Small context footprint.** The add-on's ~40 tool schemas (~15k tokens) are not
   loaded up front. `anki_tools` looks them up when they are needed and `anki_call`
   runs them.
@@ -52,7 +56,7 @@ translations, and the note types and deck layout ship with the repo. See
 | `vocab_pool` | The palette: words to compose from, filtered by level, topic and part of speech, plus "forgotten" and "stale" hints. |
 | `text_check` | Coverage of draft sentences: unknown words, form → lemma pairs, and overused words. |
 | `word_forms` | Forms and existing examples of a word from your cards. |
-| `word_paradigm` | Canonical card forms from the EKI dictionary. |
+| `word_paradigm` | Canonical card forms from the EKI dictionary, and the parts of a compound with a mark for whether you know them. |
 | `grammar_covered` | Grammar you have covered in your course, which sentences may use; Claude adds a topic when you tell it. |
 | `topic_state` | What a topic deck already contains. |
 | `deck_find` | Find a deck by part of its name. |
@@ -106,6 +110,7 @@ Personal settings go in `anki-vocab.toml` (not tracked by git). Copy
 | `course` | `kursuse eesti keel::A2` | Where `topic_write` puts topics |
 | `include_decks` | top-level deck of `course` | Deck branches that count as your vocabulary |
 | `exclude_decks` | none | Branches inside them to skip |
+| `examples` | `true` | Example sentences on the cards of decks 01 and 02; deck 03 always has its own |
 
 Grammar you have covered is kept in `covered-grammar.md`, a plain list, also not tracked
 by git. Claude adds to it when you say a topic is done; you can edit it by hand.

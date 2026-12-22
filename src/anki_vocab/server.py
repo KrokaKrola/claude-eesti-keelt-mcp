@@ -27,13 +27,14 @@ from mcp.server.mcpserver import MCPServer
 from . import ekilex, grammar, journal
 from .flow import Flow, summary as flow_summary
 from .collection import deck_names, snapshot
-from .config import COLLECTION, COURSE, DATA_DIR, INDEX, PROJECT_ROOT
+from .config import COLLECTION, COURSE, DATA_DIR, EXAMPLES, INDEX, PROJECT_ROOT
 from .index import ensure_fresh, open_index
 from .lemma import Lemmatizer
 from .parse import words as split_words
 from .prompts import check_prompts
 from .query import (
     KNOWN,
+    MARK,
     SEEN,
     UNKNOWN,
     Vocab,
@@ -201,7 +202,7 @@ mcp = MCPServer(
     name="anki-vocab",
     instructions=(
         "The learner's Estonian vocabulary from Anki. Before composing "
-        "examples, load the palette with vocab_pool and build phrases from "
+        "sentences, load the palette with vocab_pool and build phrases from "
         "it; check drafts with text_check. Run new word lists through "
         "vocab_check before creating cards. "
         "These tools speak English to save tokens; answer the user in Russian."
@@ -278,7 +279,7 @@ def vocab_check(words: list[str]) -> str:
 @mcp.tool(
     description=(
         "The palette: words from the learner's own word cards — compose "
-        "your examples out of these. They arrive in dictionary form, as "
+        "your sentences out of these. They arrive in dictionary form, as "
         "written on the card: nominative for nouns, ma-infinitive for "
         "verbs. In a sentence, inflect as the grammar demands (salli, "
         "sooja, mütsi) — coverage is measured by lemma, so any form counts. "
@@ -488,7 +489,7 @@ def _log_monotony(repeats) -> None:
 
 @mcp.tool(
     description=(
-        "The forms of a word and the ready examples from its card. Use it "
+        "The forms of a word as they stand on its card. Use it "
         "so re-adding a word does not invent a second set of forms."
     )
 )
@@ -515,7 +516,7 @@ def word_forms(word: str) -> str:
            word, hit.lemma, hit.pos or "?", "/".join(hit.forms), len(examples))
     out = [f"{hit.lemma} — {hit.ru or '?'} ({hit.pos or '?'}, {hit.level or '?'})"]
     out.append("forms: " + "/".join(hit.forms))
-    for et, ru in examples[:3]:
+    for et, ru in examples[:3] if EXAMPLES else []:
         out.append(f"  {et} — {ru}")
     return "\n".join(out)
 
@@ -614,10 +615,18 @@ def _drafted_sentences(words: list) -> list[str]:
     for w in words:
         if not isinstance(w, dict):
             continue
-        for pair in (w.get("ex") or []) + [w.get("sentence")]:
+        for pair in ((w.get("ex") or []) if EXAMPLES else []) + [w.get("sentence")]:
             if isinstance(pair, (list, tuple)) and pair:
                 out.append(str(pair[0]))
     return out
+
+
+_EX_HINT = (
+    "ex (3 pairs ['estonian example','russian'], example N shows form N, the "
+    "4th form takes none; one pair is enough for an invariant word), "
+    if EXAMPLES else
+    "NO ex — the learner turned example sentences off, don't compose them, "
+)
 
 
 def _unknown_words(vocab: Vocab, found: list[str]) -> set[str]:
@@ -766,30 +775,27 @@ def _checkable(vocab: Vocab, text: str) -> list[str]:
 
 @mcp.tool(
     description=(
-        "Writes a topic into Anki: one word → 6 notes across three subdecks "
-        "(5 for a verb, 3 for an invariant word) "
+        "Writes a topic into Anki: one word → 5 notes across three subdecks "
+        "(6 with a 4th form, 3 for an invariant word) "
         "(01. sõnad, 02. sõnad typein, 03. lause typein). Form labels, tags, "
         "note order and deck creation are handled here — supply only the "
         "content. Anki must be running.\n"
         "words — a list of dicts: word (the Estonian word), pos "
         "('существительное'/'глагол'/'прилагательное'/'наречие'/"
         "'местоимение'/… — Russian, as tagged on the cards), ru (the Russian "
-        "translation), forms (4 for a declinable word — nominative, genitive, "
-        "partitive, partitive plural — or just 3 of them when the partitive "
-        "plural is not used in practice (mass noun: vesi, jahu, mesi, "
-        "sool, või): a made-up 4th form is worse than none; 3 for a verb — "
+        "translation), forms (3 for a declinable word — nominative, genitive, "
+        "partitive. Add a 4th, the partitive plural, ONLY when people say it "
+        "all the time in everyday speech: õunu, sõpru, lapsi. Not for kevadisi, sidemeid; when "
+        "in doubt send 3. 3 for a verb — "
         "ma-/da-infinitive, mina-vorm (3rd person if nobody says it about "
         "themselves: sajab, toimub); one form is enough for an invariant "
-        "word), ex (3 pairs "
-        "['estonian example','russian'], example N shows form N; one pair is "
-        "enough for an invariant word), sentence (pair ['new sentence', "
+        "word), " + _EX_HINT + "sentence (pair ['new sentence', "
         "'russian'] for deck 03).\n"
-        "The 4th form takes no example — ex stays at 3 pairs. "
         "Forms are checked against the EKI dictionary before writing: a form "
         "the dictionary does not have rejects the whole call and the reply "
         "shows the right one — take the forms from word_paradigm first. "
         "Nothing is written either when that dictionary is unavailable or when "
-        "a word or an example contains a likely typo; the reply gives the reason. "
+        "a word or a sentence contains a likely typo; the reply gives the reason. "
         "A ru that shares a meaning with another card needs a hint in brackets "
         "telling the words apart: 'шум (машины, техника)' for müra, 'шум, гам "
         "(кричат люди)' for lärm; without it the call is rejected and names "
@@ -844,6 +850,7 @@ def topic_write(
                 prompt_check=lambda clean: check_prompts(clean, vocab.prompts()),
                 dose_history=vocab.dose_history(dose_key),
                 dry_run=dry_run,
+                examples=EXAMPLES,
             )
         except NoteDataError as exc:
             detail("⚠ nothing written, data errors %d: %s",
@@ -905,8 +912,10 @@ def topic_write(
         "da-infinitive / mina-vorm for a verb. Call it once for the whole "
         "list before composing cards and take the forms from it — do not "
         "derive them yourself. Where the dictionary gives variants they are "
-        "joined with '~': take the first. 'no partitive plural' means send "
-        "3 forms. Inflected input (Erinevaid) is resolved to its lemma. "
+        "joined with '~': take the first. The partitive plural is shown apart: "
+        "by default leave it off the card. Inflected input (Erinevaid) is resolved to its lemma. "
+        "'made of' lists the parts of a compound with their vocab_check marks: "
+        "a ✗ or ~ part is worth offering to the learner as a word of its own. "
         "topic_write checks the forms against the same dictionary."
     )
 )
@@ -929,6 +938,10 @@ def word_paradigm(words: list[str]) -> str:
                 for w, paradigms in {**by_lemma, **found}.items()
                 if not ekilex.has_forms(paradigms)
             }
+            compounds = {
+                w: vocab.check(vocab.lem.compound_parts(w))
+                for w in {**by_lemma, **found}
+            }
         except ekilex.EkilexError as exc:
             detail("⚠ dictionary unavailable: %s", exc)
             return f"dictionary unavailable: {exc}"
@@ -950,6 +963,8 @@ def word_paradigm(words: list[str]) -> str:
         lines += _paradigm_lines(shown, forms or paradigms)
         if forms:
             lines.append(f"  EKI lists no forms for it: taken from {base}")
+        if parts := compounds.get(shown.split(" → ")[-1]):
+            lines.append("  made of: " + " + ".join(f"{h.query} {MARK[h.status]}" for h in parts))
     _flow.note("word_paradigm", words=list(found) + [
         l for ls in lemmas.values() for l in ls if by_lemma.get(l)
     ])
@@ -973,6 +988,9 @@ def _paradigm_lines(shown: str, paradigms: list[ekilex.Paradigm]) -> list[str]:
         if not verb and not forms[3]:
             text = " / ".join(" ~ ".join(v) for v in forms[:3])
             tail = " — no partitive plural: send 3 forms"
+        elif not verb:
+            text = " / ".join(" ~ ".join(v) or "—" for v in forms[:3])
+            tail = f" — send these 3; partitive plural, only if in constant use: {' ~ '.join(forms[3])}"
         else:
             text = " / ".join(" ~ ".join(v) or "—" for v in forms)
             tema = " ~ ".join(ekilex.tema_forms(paradigms)) if verb else ""
@@ -992,7 +1010,7 @@ def _paradigm_lines(shown: str, paradigms: list[ekilex.Paradigm]) -> list[str]:
 @mcp.tool(
     description=(
         "Grammar the learner has already covered in the course: it decides "
-        "which constructions the example sentences may use. Read it (no "
+        "which constructions the sentences may use. Read it (no "
         "arguments) before composing sentences. When the learner says a topic "
         "has been covered, pass it in add — it is remembered for every later "
         "chat. Only what the learner said, never your own guess."

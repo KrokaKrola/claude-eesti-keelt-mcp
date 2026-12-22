@@ -66,6 +66,8 @@ cp anki-vocab.example.toml anki-vocab.toml
   `09. Vaba aeg` ends up in `kursuse eesti keel::A2::09. Vaba aeg::01. sõnad`, `…::02. sõnad typein`
   and `…::03. lause typein`. The decks are created on the first write.
 - `include_decks` / `exclude_decks`: which deck branches count as "your vocabulary".
+- `examples`: set to `false` if you don't read the example sentences in decks 01 and 02.
+  Restart Claude Desktop after changing it.
 
 See [note-types.md](note-types.md) for what goes into each deck.
 
@@ -144,7 +146,7 @@ With Anki open, ask Claude something like:
 
 > Add these words to topic 09. Vaba aeg: jõgi, ujuma, kalastama
 
-Claude checks for duplicates, loads your known vocabulary, drafts examples from it,
+Claude checks for duplicates, loads your known vocabulary, drafts sentences from it,
 checks them, and writes the cards. Before writing for real you can ask for a dry run
 (`topic_write` with `dry_run`).
 

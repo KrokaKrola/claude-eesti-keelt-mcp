@@ -268,7 +268,7 @@ def test_wrong_forms_of_an_unlisted_noun_are_rejected(eki, anki_calls, bad, base
 def test_word_paradigm_borrows_forms_and_says_so(eki):
     eki.update(BARE)
     out = server.word_paradigm(words=["kokakool", "kindad", "põhjuseta"])
-    assert "kokakool / kokakooli / kokakooli / kokakoole" in out
+    assert "kokakool / kokakooli / kokakooli — send these 3" in out
     assert "taken from kool" in out and "taken from kinnas" in out
     assert "kindad / kinnaste" in out
     assert "põhjuseta — in EKI, but without forms" in out
@@ -284,3 +284,35 @@ def test_synonym_prompt_stops_the_write(eki, anki_calls):
     out = write_words(SAMMAL)
     assert "also fits samblik 'мох / лишайник'" in out and anki_calls == []
     assert "dry run" in write_words({**SAMMAL, "ru": "мох (в лесу)"}, dry_run=True)
+
+
+def test_word_paradigm_shows_what_a_compound_is_made_of(eki):
+    eki.update(BARE)
+    out = server.word_paradigm(words=["koolialbum", "sammal"])
+    assert "made of: kool ✗ + album ✗" in out
+    assert out.count("made of") == 1
+
+
+def test_topic_write_without_examples(eki, monkeypatch):
+    monkeypatch.setattr(server, "EXAMPLES", False)
+    word = {k: v for k, v in SAMMAL.items() if k != "ex"}
+    assert "dry run" in write_words(word, dry_run=True)
+
+
+def test_word_paradigm_does_not_push_the_partitive_plural(eki):
+    out = server.word_paradigm(words=["sammal"])
+    assert "sammal / sambla / sammalt — send these 3" in out
+    assert "only if in constant use: samblaid" in out
+
+
+def test_topic_write_does_not_describe_examples_when_they_are_off():
+    import subprocess
+    import sys
+
+    code = (
+        "from anki_vocab import config; config.EXAMPLES = False\n"
+        "from anki_vocab import server; print(server._EX_HINT)"
+    )
+    hint = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True).stdout
+    assert "NO ex" in hint
+    assert "3 pairs" not in hint

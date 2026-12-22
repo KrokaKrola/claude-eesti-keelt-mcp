@@ -7,7 +7,7 @@ the server fills fields by name.
 
 ## Estonian 3 Forms
 
-Dictionary card for a word: translation, its forms, and three examples.
+Dictionary card for a word: translation, its forms, and (optionally) three examples.
 
 | Field | Content | Example |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ Dictionary card for a word: translation, its forms, and three examples.
 | `Form1` | nominative / ma-infinitive | jõgi |
 | `Form2` | genitive / da-infinitive | jõe |
 | `Form3` | partitive / mina-vorm (tema-vorm for verbs like *sadama*: `sajab`) | jõge |
-| `Form4` | partitive plural (declinable words only; empty otherwise) | jõgesid |
+| `Form4` | partitive plural, only for words commonly used in it; usually empty | õunu |
 | `Ex1`, `Ex1ru` | example showing Form1, and its translation | Jõgi on suur. / Река большая. |
 | `Ex2`, `Ex2ru` | example showing Form2 | |
 | `Ex3`, `Ex3ru` | example showing Form3 | |
@@ -23,7 +23,8 @@ Dictionary card for a word: translation, its forms, and three examples.
 
 Cards: **RU→ET** (translation on the front, forms and examples on the back) and
 **ET→RU** (forms on the front; generated only when `Add Reverse` is filled).
-`Form4` is hidden when empty.
+`Form4` is hidden when empty. With `examples = false` in `anki-vocab.toml` the example
+fields here and in deck 02 are left empty.
 
 ## Estonian Word Forms with TypeIn
 
@@ -43,7 +44,7 @@ Topic `09. Vaba aeg` in course `kursuse eesti keel::A2`, the word *jõgi*:
 | Deck | Note type | Notes |
 | --- | --- | --- |
 | `…::09. Vaba aeg::01. sõnad` | Estonian 3 Forms | 1 note → 2 cards (RU→ET, ET→RU) |
-| `…::09. Vaba aeg::02. sõnad typein` | Estonian Word Forms with TypeIn | 1 note per form: 4 for a declinable word, 3 for a verb, 1 for an invariant word |
+| `…::09. Vaba aeg::02. sõnad typein` | Estonian Word Forms with TypeIn | 1 note per form: 3, or 4 when the word has a partitive plural worth drilling; 1 for an invariant word |
 | `…::09. Vaba aeg::03. lause typein` | Estonian Word Forms with TypeIn | 1 note: a Russian sentence to translate into Estonian |
 
 Notes are tagged with the level (`A2`), the topic's words (`vaba`, `aeg`) and the part of

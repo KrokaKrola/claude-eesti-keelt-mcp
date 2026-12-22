@@ -1,6 +1,6 @@
 ---
 name: anki-topic-cards
-description: "Add Estonian A2/B1 vocabulary straight into Anki via the anki-vocab MCP server, across all three subdecks of a topic at once (01. sõnad, 02. sõnad typein, 03. lause typein) — no CSV, and no need to browse or read existing cards first to relearn the format (it's fully specified in this skill). Example sentences are grounded in the learner's own vocabulary through the anki-vocab MCP server and follow the learner's current grammar level (A2 base plus the B1 constructions already covered). Use whenever the user sends/pastes a list of Estonian words (with or without Russian translations, in dictionary form or as inflected forms met while reading) and asks to add them to an Anki topic deck, e.g. \"добавь эти слова в анки через мцп\", \"закинь слова в тему ...\", or names a deck like kursuse eesti keel::A2::09. Vaba aeg. Do NOT use this for CSV-file export requests (use anki-cards / anki-cards-simple / anki-verb-typein instead) or for audio-card requests (use anki-audio-cards instead)."
+description: "Add Estonian A2/B1 vocabulary straight into Anki via the anki-vocab MCP server, across all three subdecks of a topic at once (01. sõnad, 02. sõnad typein, 03. lause typein) — no CSV, and no need to browse or read existing cards first to relearn the format (it's fully specified in this skill). Sentences are grounded in the learner's own vocabulary through the anki-vocab MCP server and follow the learner's current grammar level (A2 base plus the B1 constructions already covered). Use whenever the user sends/pastes a list of Estonian words (with or without Russian translations, in dictionary form or as inflected forms met while reading) and asks to add them to an Anki topic deck, e.g. \"добавь эти слова в анки через мцп\", \"закинь слова в тему ...\", or names a deck like kursuse eesti keel::A2::09. Vaba aeg. Do NOT use this for CSV-file export requests (use anki-cards / anki-cards-simple / anki-verb-typein instead) or for audio-card requests (use anki-audio-cards instead)."
 ---
 
 # Anki Topic Cards (direct MCP, 3 subdecks)
@@ -10,6 +10,8 @@ Captures the exact workflow already validated on real topics (07. Aias, 08. Loom
 ## One MCP server
 
 Everything goes through `anki-vocab`: `vocab_check`, `vocab_pool`, `text_check`, `word_forms`, `word_paradigm`, `topic_state`, `deck_find`, `vocab_debt` for reading, `topic_write` and `vocab_debt_skip` for writing.
+
+**One sentence per word: the deck-03 `sentence`.** Decks 01 and 02 carry no example sentences unless the `topic_write` description asks for `ex` (see **If examples are on**). When it says `NO ex`, don't compose any, don't send `ex`, and read every mention of deck-01/02 examples below as not applying.
 
 Reading works off a local index built from a copy of the collection, so it needs nothing running. Writing is passed on to the Anki add-on behind the scenes, so **`topic_write` needs Anki open** — if it isn't, the call comes back saying so and nothing is written.
 
@@ -26,29 +28,37 @@ Default course path (unless the user gives another): `kursuse eesti keel::A2`, o
 
 ## What you supply per word
 
-`topic_write` takes one entry per word and builds all six notes from it (five for a verb, three for an invariant word). Note types, field names, form labels, note order, tags and deck creation are the server's job — you never write them out:
+`topic_write` takes one entry per word and builds all its notes from it (five, six with a 4th form, three for an invariant word). Note types, field names, form labels, note order, tags and deck creation are the server's job — you never write them out:
 
 ```
 {"word": "jõgi", "pos": "существительное", "ru": "река",
- "forms": ["Jõgi", "jõe", "jõge", "jõgesid"],
- "ex": [["Jõgi on suvel väga soe.", "Река летом очень тёплая."],
-        ["Jõe kaldal on ilus jalutada.", "Приятно гулять по берегу реки."],
-        ["Me ületasime paadiga jõge.", "Мы переправлялись на лодке через реку."]],
+ "forms": ["Jõgi", "jõe", "jõge"],
  "sentence": ["Meile meeldib jõe ääres kalastada.", "Нам нравится рыбачить у реки."]}
 ```
 
-- `forms` — the canonical forms by part of speech (table below): **four for a declinable word** (nominative, genitive, partitive, **partitive plural**), three for a verb. `Form1` may be capitalized (dictionary style), the rest lowercase. An invariant word takes a single form and a single `ex` pair. Sending four forms for a verb is rejected outright. A declinable word may send **three**, and only for one reason: its partitive plural is not used in practice (see below).
-- `ex` — still **three pairs, never four**: example N shows form N (`ex[0]` uses form 1, `ex[1]` form 2, `ex[2]` form 3). The 4th form is deliberately example-free — it is asked for as a bare form, and the deck-02 note for it carries no example. These pairs land on the deck-01 card and are reused on the matching deck-02 notes.
-- `sentence` — a brand-new sentence for deck 03, different wording from `ex`, normal capitalization.
+- `forms` — the canonical forms by part of speech (table below): **three** (nominative, genitive, partitive; for a verb ma-, da-infinitive, mina-vorm). A fourth, the partitive plural, only for the few words that need it (see **The 4th form is the exception** below). `Form1` may be capitalized (dictionary style), the rest lowercase. An invariant word takes a single form. Four forms for a verb are rejected outright.
+- `sentence` — a brand-new sentence for deck 03, normal capitalization.
 
-**Synonyms: `ru` must tell the words apart.** The RU→ET card shows only the Russian field, so with `шум` on two words the learner can't know which one is asked for. If a meaning in `ru` is already on another word's card, `topic_write` rejects the call and names that word. Then:
+### If examples are on
+
+Only when the `topic_write` description asks for `ex`, each entry also takes:
+
+```
+"ex": [["Jõgi on suvel väga soe.", "Река летом очень тёплая."],
+       ["Jõe kaldal on ilus jalutada.", "Приятно гулять по берегу реки."],
+       ["Me ületasime paadiga jõge.", "Мы переправлялись на лодке через реку."]]
+```
+
+Three pairs, never four: example N shows form N, a 4th form gets none, an invariant word takes one pair. The deck-03 `sentence` must be worded differently from them. The server warns when a form is missing from its example; a warning doesn't block the write, read it and decide.
+
+### Synonyms
+
+**`ru` must tell the words apart.** The RU→ET card shows only the Russian field, so with `шум` on two words the learner can't know which one is asked for. If a meaning in `ru` is already on another word's card, `topic_write` rejects the call and names that word. Then:
 
 - add a hint in brackets saying **when** this word is used: `müra` — `шум (машины, техника)`, `lärm` — `шум, гам (кричат люди)`. The hint is Russian and never contains the answer;
 - if the two words really mean the same (`kelner` / `ettekandja`), name the other one: `официант (не kelner)`;
-- write examples where only this word fits. «Из-за шума не могу спать» works for both and teaches no difference;
+- write sentences where only this word fits. «Из-за шума не могу спать» works for both and teaches no difference;
 - a warning `no hint on the card of X` means the older card is still ambiguous: tell the user and offer a hint for it. Don't change old cards without their yes.
-
-The server checks the forms actually appear in their examples and warns (by lemma, so `algama` in «Kool algab kell kaheksa» passes). A warning doesn't block the write; read it and decide.
 
 **Tags are derived, not supplied:** level from the course path, topic words from the topic name (`"09. Vaba aeg"` → `aeg`, `vaba`), part of speech from `pos`, `lause` on deck 03. These are what `vocab_pool` filters on later.
 
@@ -58,40 +68,41 @@ Older topics in this collection carry the topic as a **single underscored tag** 
 
 | POS | Form1 (label) | Form2 (label) | Form3 (label) | Form4 (label) |
 | --- | --- | --- | --- | --- |
-| Noun | nominative — `1-я форма (номинатив)` | genitive — `2-я форма (генитив)` | partitive — `3-я форма (партитив)` | **partitive plural** — `4-я форма (партитив мн. ч.)`; omitted for a mass noun |
+| Noun | nominative — `1-я форма (номинатив)` | genitive — `2-я форма (генитив)` | partitive — `3-я форма (партитив)` | **partitive plural** — `4-я форма (партитив мн. ч.)`; **usually omitted**, only for words said in it every day (`õunu`) |
 | Adjective | same labels as noun | | | same as noun |
 | Declinable pronoun (`keegi→kellegi→kedagi`, `ükski→ühegi→ühtegi`, …) | same labels as noun | | | same as noun |
 | Verb | ma-infinitive — `1-я форма (ma-инфинитив)` | da-infinitive — `2-я форма (da-инфинитив)` | mina-vorm, 1st p. sg. present — `3-я форма (mina-vorm)`; for a verb nobody says about themselves (`sadama`, `toimuma`, `juhtuma`, `algama`) the 3rd person instead: `sajab` — `3-я форма (tema-vorm)`, the server picks the label | **none** — verbs take 3 forms |
 | Invariant word — most adverbs (edasi, otsas, ringi…) and a handful of indeclinable pronouns/determiners (kogu, sama…) | same word repeated for Form1/2/3 in deck 01; **deck 02 gets a single note** with `Form` left empty | | | **none** |
 
-The 4th form is the **osastav mitmus** — `jõgi → jõgesid`, `raamat → raamatuid`, `suur → suuri`. **Never derive forms yourself — take them from `anki-vocab:word_paradigm`**, which reads the EKI dictionary (Ekilex, the base behind Sõnaveeb); where it lists variants joined with `~`, take the first one. Guessed forms are how `kudub` (for `koob`) and the misspelt word `kesküte` reached the deck. Adjectives and declinable pronouns get it exactly like nouns. Verbs and invariant words do not: `Form4` goes into Anki empty and the card template simply hides it.
+The 4th form is the **osastav mitmus** — `jõgi → jõgesid`, `raamat → raamatuid`, `suur → suuri`. **Never derive forms yourself — take them from `anki-vocab:word_paradigm`**, which reads the EKI dictionary (Ekilex, the base behind Sõnaveeb); where it lists variants joined with `~`, take the first one. Guessed forms are how `kudub` (for `koob`) and the misspelt word `kesküte` reached the deck. Verbs and invariant words never have one. Without it, `Form4` goes into Anki empty and the card template simply hides it.
 
-### Mass nouns: leave the 4th form out
+### The 4th form is the exception: send three by default
 
-Some words have no partitive plural anyone actually says — the mass nouns
-(`vesi`, `piim`, `kohv`, `tee`, `viin`, `liha`, `suhkur`, `jahu`, `sool`,
-`mesi`, `või`, `mais`). A dictionary will still print a form for them
-(`vesi → vesi`, `või → võisid`, `mais → maise`), and drilling that form on a
-card teaches the learner something they will never use, or — worse — something
-you half-guessed.
+The learner asked for this: far too many cards had a 4th form that is correct
+but that they will never need (`kevadisi`, `sidemeid`). It is also the form
+they fail most often. The dictionary prints a partitive plural for nearly every
+word, so its being there is **no reason** to put it on a card.
 
-So for those words **send three forms**, not four. The server accepts it:
-`Form4` goes into Anki empty, the template hides it, and deck 02 gets three
-notes for that word instead of four. `ex` stays at three pairs either way.
+Send a 4th form only when **both** hold:
 
-Where `word_paradigm` says **`no partitive plural: send 3 forms`**, the
-dictionary itself has no plural (`keskküte`) — send three, and `topic_write`
-refuses a fourth. Where it does print a plural, the decision is yours, by usage:
-if you cannot picture an ordinary A2 sentence using the partitive plural, leave it out. When the plural is perfectly
-normal (`leib → leibu`, `muna → mune`, `kala → kalu`, `küpsis → küpsiseid`),
-give all four. A made-up 4th form is worse than a missing one; say in the
-report which words you left at three.
+- the word is a countable everyday thing or person that people mostly talk about in the plural: they buy, eat, see or have several of them;
+- this very form is ordinary **everyday speech**, something the learner would say this week: `ostan õunu`, `mul on palju sõpru`, `loen raamatuid`, `söön pannkooke`.
 
-If the word the user sends is an **inflected form** (e.g. they copied "Erinevaid", "Viskab", "Valas", "Suled", "Ühtegi" straight out of a text), pass it to `word_paradigm` as is — it resolves the lemma (`erinevaid → erinev`) — and take the canonical forms of that lemma (four if it declines, three if it is a verb) — don't just repeat the inflected form across the slots. Translate the **lemma** to Russian (its base meaning), not necessarily the narrower sense of the one inflected form the user happened to encounter. If a word arrives with no translation at all, work it out yourself and flag it in the final report rather than silently guessing forever without mentioning it.
+Leave it out for:
+
+- adjectives, unless among the few most basic ones (`uusi`, `suuri`, `häid`, `ilusaid`);
+- things you usually have one of (`side`, `palavik`, `aadress`, `allkiri`), places and institutions, professions, documents, abstract words (`tulevik`, `isu`, `võimalus`), weather and seasons;
+- mass nouns (`vesi`, `piim`, `jahu`, `sool`, `mesi`), and any word where `word_paradigm` says `no partitive plural`: there `topic_write` refuses a fourth;
+- anything you hesitate about. In doubt, three.
+
+In a typical topic that leaves a 4th form on a few words at most, often on
+none. Name those words in the report, so the learner can object.
+
+If the word the user sends is an **inflected form** (e.g. they copied "Erinevaid", "Viskab", "Valas", "Suled", "Ühtegi" straight out of a text), pass it to `word_paradigm` as is — it resolves the lemma (`erinevaid → erinev`) — and take the canonical forms of that lemma (three, as above) — don't just repeat the inflected form across the slots. Translate the **lemma** to Russian (its base meaning), not necessarily the narrower sense of the one inflected form the user happened to encounter. If a word arrives with no translation at all, work it out yourself and flag it in the final report rather than silently guessing forever without mentioning it.
 
 ## Vocabulary grounding (mandatory)
 
-The learner's problem is that invented example sentences pile up unfamiliar words, which makes the cards hard to study. Every example you write must lean on words they already have.
+The learner's problem is that invented sentences pile up unfamiliar words, which makes the cards hard to study. Every sentence you write must lean on words they already have.
 
 One exception, and it is deliberate: the deck-03 dose below. Grounding decides what the *other* words in a sentence are, not whether a sentence may carry a new one — read **Introducing new words on purpose** before you take this section as an absolute.
 
@@ -165,7 +176,7 @@ weeks. The weak line closes differently and more slowly: it clears when the
 learner's own reviews start going well, which is the point of putting the word
 back in front of them.
 
-**After drafting**, validate every sentence you wrote — Ex1/Ex2/Ex3 of deck 01 and the deck-03 sentence — with one batched call:
+**After drafting**, validate every sentence you wrote — the deck-03 sentences, plus Ex1/Ex2/Ex3 of deck 01 when examples are on — with one batched call:
 
 ```
 anki-vocab:text_check(sentences=[...], targets=[<the words being taught>],
@@ -216,7 +227,7 @@ does have an alternative:
   teaches a word, it does not license building the whole set on it.
 
 `topic_write` prints the same two lines, counted over everything the call is
-about to write — deck-01 examples included. Neither blocks the write, and
+about to write. Neither blocks the write, and
 `dry_run` shows both beforehand. If `leaning too hard on` appears there after
 you thought the drafts were clean, the honest move is to fix and rewrite, not
 to report and move on.
@@ -329,9 +340,8 @@ writing it, and certainly don't turn it into the next card on your own.
   that fits is already known — leave it short and say so in the report in one
   line. A forced ornate word is worse than a missed dose.
 
-**Deck 01 and 02 are unchanged.** Their examples stay grounded under the usual
-soft rule — an occasional new word is tolerated there, but do not place one on
-purpose. The deliberate dose lives in deck 03 only.
+The dose lives in deck 03 only: if examples are on, don't place a new word in
+them on purpose.
 
 ### Where the new words come from
 
@@ -389,7 +399,7 @@ The base level is A2. Which harder constructions the learner has already covered
 
 **When the learner says a topic has been covered** («прошли …», «мы уже прошли …»), call `grammar_covered(add=["…"])` right away, confirm it in one line, and use it from that same filling on. Add only what they said.
 
-The A2 base rules below still hold for everything not covered yet. Keep every example a simple, everyday sentence. Avoid:
+The A2 base rules below still hold for everything not covered yet. Keep every sentence simple and everyday. Avoid:
 
 - gerund/nominalization subjects (`"...tegemine võtab aega"`, `"...leidmine on..."`)
 - passive/impersonal voice (`"...-akse/-takse"`)
@@ -397,7 +407,7 @@ The A2 base rules below still hold for everything not covered yet. Keep every ex
 
 What's genuinely fine (don't avoid this — it's not what makes a sentence complex): varied **case endings** for flavor and variety — comitative `-ga`, allative `-le`, essive `-na`, translative `-ks`, elative `-st`, and so on. A simple one-clause sentence built around `Ta läks sõbraga kinno` (comitative) or `Ta töötab õpetajana` (essive) is exactly the kind of A2-appropriate variety to aim for in deck 03 — the goal is one simple clause, not "no case endings." Only the three constructions listed above (nominalized subjects, passive/impersonal voice, infinitive chains) should actually be avoided.
 
-Prefer simple SVO, `meeldima` + nominative, genitive+noun, adessive time/possession, and at most one da-/ma-infinitive per clause — but freely vary the case of the object/complement across sentences (partitive, allative, comitative, essive, translative, elative…) so deck 03 doesn't read as monotonous. No duplicate sentences within a deck, and vary the wording between the deck 01/02 examples and the deck 03 sentence for the same word (don't just copy one into the other).
+Prefer simple SVO, `meeldima` + nominative, genitive+noun, adessive time/possession, and at most one da-/ma-infinitive per clause — but freely vary the case of the object/complement across sentences (partitive, allative, comitative, essive, translative, elative…) so deck 03 doesn't read as monotonous. No duplicate sentences within a deck.
 
 Simplicity and grounding pull the same way: short everyday clauses built from known words are exactly what scores well on `text_check`.
 
@@ -413,7 +423,24 @@ Simplicity and grounding pull the same way: short everyday clauses built from kn
    - `~` — met inside other cards' examples, never carded. **Not a duplicate, and not yours to decide.** The learner may know it well by now or may want it taught — only they can tell. Hold it back from this write and keep its count and sentence from the `vocab_check` line; it goes into its own list in the report (step 9) as a question. A `~` line that ends with `learner marked it known` was already answered once — still list it, with that note.
    - `✗` — new. These are the cards you write now.
 
-   For words you do keep, `anki-vocab:word_forms(word=...)` returns the forms used on the existing card, so a re-add stays consistent instead of inventing a second variant.
+   For words you do keep, `anki-vocab:word_forms(word=...)` returns the forms used on the existing card, so a re-add stays consistent instead of inventing a second variant. A partitive plural on the old card is no reason to repeat it: the 4th form has to pass its own test every time.
+
+   **Related words — before composing anything.** Call `anki-vocab:word_paradigm(words=[every new word])` now (its forms serve step 6, don't call it twice). For each new word look for one to three words that would help the learner remember it:
+
+   - the parts of a compound, from the `made of` line: `kinnisvara` = `kinnis ✗ + vara ~`;
+   - the word it is derived from, or a close everyday relative with the same root: `haljastus` ← `haljas`, `kinnistu` ~ `kinnisvara`, `tehing` ← `tegema`. EKI doesn't list these, they come from your own knowledge — so only links you are sure of, never a look-alike.
+
+   Put your own candidates through one `vocab_check` and one `word_paradigm` call: a word the dictionary doesn't have is dropped. Then show the table and ask once:
+
+   ```
+   ### Родственные слова
+   | новое слово | связано с | значение | карточка |
+   |---|---|---|---|
+   | haljastus | haljas | зелёный (о траве) | нет |
+   | tehing | tegema | делать | есть |
+   ```
+
+   «Какие из них добавить отдельными карточками?» — and wait. Chosen words join this same list and go through the usual steps; the rest are left alone. Only useful, ordinary words: skip a rare one, skip a word with nothing helpful, and if the whole list has nothing, don't show the table or ask. The link stays in the chat: never write it into `ru` or any other card field, it would give the answer away.
 
 3. **Check the topic.** One `anki-vocab:topic_state(topic="09. Vaba aeg")` call reports which of the three subdecks exist, how many notes each holds, and which words are already there. Missing subdecks are not your problem — `topic_write` creates whatever is absent. If you are unsure the course path itself is spelled right, `anki-vocab:deck_find(pattern="vaba")`.
 
@@ -429,9 +456,9 @@ Simplicity and grounding pull the same way: short everyday clauses built from kn
    before composing, not after**: retrofitting a new word into a finished
    sentence is what turns into "no new words this time".
 
-6. **Forms from the dictionary.** One `anki-vocab:word_paradigm(words=[every word you are carding])` call. Take the forms from it: four for a declinable word (three where it says `no partitive plural`, or where the plural is unused — see Mass nouns), three for a verb, one for `invariant`. A word it does not find (`not in the dictionary`) is either misspelt — check — or genuinely missing: then compose the forms yourself and name the word in the report. `EKI lists no forms for it: taken from kool` means the forms come from the last part of the compound (`kokakool` → `kool`) or from the singular (`kindad` → `kinnas`): use them, `topic_write` checks against the same ones. `in EKI, but without forms` means nothing could be checked: send one form if the word is invariant, otherwise name it in the report.
+6. **Forms from the dictionary.** Use the `anki-vocab:word_paradigm` answer from step 2; call it again only for words added since. Take the forms from it: three, plus the partitive plural only for a word that passes the test in **The 4th form is the exception**, one for `invariant`. A word it does not find (`not in the dictionary`) is either misspelt — check — or genuinely missing: then compose the forms yourself and name the word in the report. `EKI lists no forms for it: taken from kool` means the forms come from the last part of the compound (`kokakool` → `kool`) or from the singular (`kindad` → `kinnas`): use them, `topic_write` checks against the same ones. `in EKI, but without forms` means nothing could be checked: send one form if the word is invariant, otherwise name it in the report.
 
-   **Per word**: with those forms, and write the example sentences/translations per the grammar and A2-simplicity rules, **composing from the palette** — placing one dose word in every `NEW_EVERY`-th deck-03 sentence, and nothing new anywhere else on purpose.
+   **Per word**: with those forms, write the deck-03 sentence (and the examples, when they are on) with translations per the grammar and A2-simplicity rules, **composing from the palette** — placing one dose word in every `NEW_EVERY`-th deck-03 sentence, and nothing new anywhere else on purpose.
 
 7. **Validate.** One batched `anki-vocab:text_check(sentences=[all sentences you wrote], targets=[the words being taught], topic=<the topic>)`. Rewrite anything marked `low` and check again — but keep the deliberate dose words, they are the point. Two rounds maximum. Rewrite whatever shows up on `leaning too hard on` as well: that one is not about a single sentence but about the set reading as variations on one word. `already heavy in this topic` is a preference — follow it where the swap is free.
 
@@ -441,7 +468,7 @@ Simplicity and grounding pull the same way: short everyday clauses built from kn
    anki-vocab:topic_write(topic="09. Vaba aeg", words=[<one entry per word>])
    ```
 
-   `course` defaults to the server's configured course (`kursuse eesti keel::A2` unless changed); pass it only when the user names another root. Up to 25 words per call — split a longer list across calls (deck 02 now makes up to four notes per word, and the add-on caps a batch at 100).
+   `course` defaults to the server's configured course (`kursuse eesti keel::A2` unless changed); pass it only when the user names another root. Up to 25 words per call — split a longer list across calls (deck 02 now makes three notes per word, four with a 4th form, and the add-on caps a batch at 100).
 
    Validation runs before anything is written: if an entry is malformed the call creates **no notes at all** and returns every complaint at once. Fix them all in one pass and call again. Duplicate filtering is not its job — step 2 already did that properly. Part of that validation is the dictionary: every form is checked against EKI, and a form the dictionary does not have (`'kudun' — the dictionary has koon`) rejects the call with the right form in the reply. Take the dictionary's form; don't argue with it. A word that is in no dictionary (`likely typo: 'samla' is in no dictionary`) rejects the call too, in the word itself or in any example: fix the spelling, or use another word in the example.
 
@@ -482,9 +509,10 @@ Simplicity and grounding pull the same way: short everyday clauses built from kn
      | ujuma | плавать | 09. Vaba aeg; 08. Loomad; +1 more | карточка 3 форм / только в примере | ujub/ujuda/ujuma/ujumas |
      ```
 
-     Close the report by offering to add them anyway — one line, e.g. «Скажи, если всё равно нужно добавить — сделаю карточки и для них.» If the user asks for it, run the full workflow for exactly those words, skipping step 2's filter, and reuse the forms from `word_forms` so the new cards agree with the existing ones. Never add them on your own initiative: a word already in the target topic is usually a real duplicate, while the same word arriving from a different topic may be worth a second card — that is the user's call, not yours.
+     Close the report by offering to add them anyway — one line, e.g. «Скажи, если всё равно нужно добавить — сделаю карточки и для них.» If the user asks for it, run the full workflow for exactly those words, skipping step 2's filter, and reuse the forms from `word_forms` so the new cards agree with the existing ones (the 4th form only if it passes its own test). Never add them on your own initiative: a word already in the target topic is usually a real duplicate, while the same word arriving from a different topic may be worth a second card — that is the user's call, not yours.
 
    - which covered constructions you used and in which deck-03 sentences (one short line; skip if the list is empty);
+   - **4-я форма** — which words got a partitive plural, in one line (`õun → õunu`); «нет», if none;
    - any translation you had to invent because the user didn't supply one;
    - any word `word_paradigm` did not find, whose forms you therefore made up yourself.
 
@@ -494,47 +522,42 @@ A regular noun and an invariant word, as `topic_write` wants them:
 
 ```
 {"word": "jõgi", "pos": "существительное", "ru": "река",
- "forms": ["Jõgi", "jõe", "jõge", "jõgesid"],
- "ex": [["Jõgi on suvel väga soe.", "Река летом очень тёплая."],
-        ["Jõe kaldal on ilus jalutada.", "Приятно гулять по берегу реки."],
-        ["Me ületasime paadiga jõge.", "Мы переправлялись на лодке через реку."]],
+ "forms": ["Jõgi", "jõe", "jõge"],
  "sentence": ["Meile meeldib suvel jõe ääres kalastada.",
               "Нам нравится летом рыбачить у реки."]}
 
 {"word": "kogu", "pos": "местоимение", "ru": "весь, вся, всё",
  "forms": ["Kogu"],
- "ex": [["Kogu klass läks ekskursioonile.", "Весь класс поехал на экскурсию."]],
  "sentence": ["Kogu perekond käis nädalavahetusel matkal.",
               "Вся семья ходила в поход на выходных."]}
 ```
 
-`kogu` doesn't decline, so one form and one example are enough: the server repeats them across deck 01 and gives deck 02 a single note with no form label.
+`kogu` doesn't decline, so one form is enough: the server repeats it across deck 01 and gives deck 02 a single note with no form label.
 
 ## Worked grounding example
 
-Word **Aerutama** ("грести"), topic `09. Vaba aeg`, palette loaded.
-
-Drafted and checked:
+Three new words, topic `09. Vaba aeg`, palette loaded: **one deck-03 sentence per word**.
 
 ```
 anki-vocab:text_check(
-  sentences=["Ma lähen jõele aerutama.",
-             "Vabal ajal on tore aerutada.",
-             "Ma aerutan igal hommikul jõel."],
-  targets=["aerutama"],
+  sentences=["Vabal ajal aerutame sõbraga jõel.",
+             "Suvel ujuvad lapsed jões.",
+             "Vanaisa kalastab hommikul jõe ääres."],
+  targets=["aerutama", "ujuma", "kalastama"],
   topic="09. Vaba aeg")
 
 1   100%  —    ok
 2   100%  —    ok
 3   100%  —    ok
 average coverage 100%
-leaning too hard on: jõgi ×2 (+9 already in the topic)
+leaning too hard on: jõgi ×3 (+7 already in the topic)
 ```
 
-Coverage is perfect and the batch still needs work: two of the three examples
-put the same river under the boat. `Vabal ajal on tore aerutada` stays,
-`Ma aerutan igal hommikul jõel` becomes `Ma aerutan igal hommikul järvel` —
-and `järv` came off the palette's `not used lately` line, so the swap costs
-nothing and buys the learner a word they had not seen in a fortnight.
+Coverage is perfect and the batch still needs work: all three sentences happen
+at the same river. The first one stays, the second becomes `Suvel ujuvad lapsed
+järves`, the third `Vanaisa kalastab hommikul mere ääres`, and the line is gone.
 
-The same word written without the palette scores 40% and drags in `kärestikuline`, `nautima`, `vaikus` — three unfamiliar words around the one being taught. That sentence is unlearnable, which is the whole reason this step exists.
+Written without the palette, `aerutama` turns into `Aerutamine kärestikulisel
+jõel on ohtlik`: 50%, `low`, with an ornate word the learner has never met next
+to the one being taught. That sentence is unlearnable, which is the whole reason
+this step exists.

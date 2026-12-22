@@ -124,3 +124,25 @@ def test_dictionary_form_excludes_frozen_adverbs_and_typos(lem):
     assert lem.is_dictionary_form("harjuma") and lem.is_dictionary_form("peatus")
     assert not lem.is_dictionary_form("jalga")
     assert not lem.is_dictionary_form("samla")
+
+
+def test_card_form_is_not_read_as_word_plus_clitic(lem):
+    """'puugi' (of a tick) made puu (tree) known, with the gloss 'клещ'."""
+    assert lem.lemma("puugi", "существительное") == "puuk"
+    assert lem.lemma("keegi", "местоимение") == "keegi"
+
+
+@pytest.mark.parametrize("form,word", [("kurgi", "kurk"), ("särgi", "särk"), ("telgi", "telk")])
+def test_genitive_in_gi_keeps_its_usual_reading(lem, form, word):
+    assert lem.lemma(form, "существительное") == word
+
+
+@pytest.mark.parametrize("word,parts", [
+    ("kinnisvara", ["kinnis", "vara"]),
+    ("raamatukogu", ["raamat", "kogu"]),
+    ("magamistuba", ["tuba"]),   # magamis- is a stem, not a word
+    ("haljastus", []),
+    ("samla", []),
+])
+def test_compound_parts_come_as_dictionary_words(lem, word, parts):
+    assert lem.compound_parts(word) == parts

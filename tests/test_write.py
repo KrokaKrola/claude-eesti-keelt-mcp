@@ -417,3 +417,35 @@ def test_report_stays_quiet_without_repeats():
         COURSE, TOPIC, [JOGI], repeat_check=lambda s, t: [], dry_run=True
     )
     assert "leaning" not in out
+
+
+# --- examples turned off -----------------------------------------------------
+
+def bare(word):
+    return {k: v for k, v in word.items() if k != "ex"}
+
+
+def test_examples_off_needs_no_ex_and_leaves_the_fields_empty():
+    (deck01, deck02, deck03), warnings = build([bare(JOGI), bare(KOGU)], examples=False)
+    assert warnings == []
+    assert not any(note["fields"].get("Ex1") for note in deck01.notes)
+    assert len(deck02.notes) == 5
+    assert all(note["fields"]["Example_ET"] == "" for note in deck02.notes)
+    assert deck03.notes[0]["fields"]["Answer"] == JOGI["sentence"][0]
+
+
+def test_examples_off_ignores_sent_ones_and_says_so():
+    (deck01, *_), warnings = build([JOGI], examples=False)
+    assert not deck01.notes[0]["fields"].get("Ex1")
+    assert "ex was ignored" in warnings[0]
+
+
+def test_examples_are_required_when_on():
+    with pytest.raises(NoteDataError):
+        build([bare(JOGI)])
+
+
+def test_spell_check_skips_examples_that_are_off():
+    seen = []
+    build([JOGI], examples=False, spell_check=lambda texts: seen.extend(texts) or [])
+    assert seen == [JOGI["sentence"][0]]

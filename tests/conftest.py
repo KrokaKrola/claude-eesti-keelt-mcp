@@ -9,3 +9,5 @@ import os
 
 os.environ["ANKI_VOCAB_LOG_FILE"] = ""
 os.environ["ANKI_VOCAB_JOURNAL"] = ""
+# Personal settings (course, examples) must not change what the tests check.
+os.environ["ANKI_VOCAB_CONFIG"] = os.devnull

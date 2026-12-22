@@ -54,17 +54,16 @@ TEMA_LABEL = "3-я форма (tema-vorm)"
 # These decline like nouns — and only they can have a fourth form, the
 # partitive plural. Everything else either conjugates (verb) and gets by
 # with three, or doesn't change at all and gets no form labels.
-# The fourth form of a declinable word is optional: for mass nouns
-# (vesi, jahu, mesi, sool, või) the partitive plural isn't used in
-# practice, and an invented form is worse than none — three forms are
-# accepted as is, Form4 goes to Anki empty, and deck 02 gets three notes
-# for the word instead of four.
+# Three forms are the default for them too: most partitive plurals
+# (kevadisi, sidemeid) are correct but hardly ever needed, and the learner
+# fails them most. Without a fourth form Form4 goes to Anki empty and
+# deck 02 gets three notes instead of four.
 NOUN_LIKE = {"существительное", "прилагательное", "местоимение", "числительное"}
 
 FORMS_RULE = (
-    "4 non-empty forms for a declinable word (nominative, genitive, partitive, "
-    "partitive plural) — 3 if the partitive plural is not used in practice "
-    "(mass noun: vesi, jahu, mesi), 3 for a verb, 1 for an invariant word"
+    "3 non-empty forms (nominative, genitive, partitive; ma-, da-infinitive, "
+    "mina-vorm for a verb), a 4th (partitive plural) only for a word commonly "
+    "used in it (õunu, sõpru), 1 for an invariant word"
 )
 
 
@@ -194,7 +193,9 @@ def _pair(value: Any) -> tuple[str, str] | None:
     return None
 
 
-def _validate(word: dict, seen: set[str], where: str, problems: list[str]) -> dict | None:
+def _validate(
+    word: dict, seen: set[str], where: str, problems: list[str], examples: bool
+) -> dict | None:
     """Validate one word. Returns the normalized form or None."""
     before = len(problems)
 
@@ -244,7 +245,9 @@ def _validate(word: dict, seen: set[str], where: str, problems: list[str]) -> di
             forms = []
 
     raw_ex = word.get("ex")
-    if isinstance(raw_ex, list) and len(raw_ex) in (1, 3):
+    if not examples:
+        ex = []
+    elif isinstance(raw_ex, list) and len(raw_ex) in (1, 3):
         pairs = [_pair(p) for p in raw_ex]
         if None in pairs:
             problems.append(f"{where} ({et}): ex — each example is a pair ['estonian', 'russian'], both non-empty")
@@ -280,8 +283,11 @@ def build_topic(
     form_check: Callable[[list[dict]], tuple[list[str], list[str]]] | None = None,
     spell_check: Callable[[list[str]], list[tuple[str, str]]] | None = None,
     prompt_check: Callable[[list[dict]], tuple[list[str], list[str]]] | None = None,
+    examples: bool = True,
 ) -> tuple[list[Batch], list[str], Dose]:
     """Words → three note batches, warnings and a dose report.
+
+    examples=False — decks 01 and 02 get no example sentences.
 
     A warning is not a rejection: 4% of dictionary cards in the collection
     already break the "example contains the form" rule quite legitimately
@@ -302,12 +308,14 @@ def build_topic(
     clean = [
         ok
         for i, w in enumerate(words)
-        if (ok := _validate(w if isinstance(w, dict) else {}, seen, f"word {i + 1}", problems))
+        if (ok := _validate(w if isinstance(w, dict) else {}, seen, f"word {i + 1}", problems, examples))
     ]
     if problems:
         raise NoteDataError(problems)
 
     warnings: list[str] = []
+    if not examples and any(w.get("ex") for w in words):
+        warnings.append("examples are turned off in the settings: ex was ignored, don't send it")
     if form_check is not None:
         # Forms against the dictionary — before writing, with rejection: a
         # wrong form on a card gets memorized and then has to be fixed in memory.
@@ -376,7 +384,7 @@ def build_topic(
                 for i, (label, form) in enumerate(zip(labels, forms))
             ]
             if labels
-            else [("", forms[0], ex[0])]
+            else [("", forms[0], ex[0] if ex else ("", ""))]
         )
         for label, form, (et, ru) in slots:
             notes02.append({
@@ -574,6 +582,7 @@ def write_topic(
     prompt_check: Callable[[list[dict]], tuple[list[str], list[str]]] | None = None,
     dose_history: tuple[int, list[str]] = (0, []),
     dry_run: bool = False,
+    examples: bool = True,
 ) -> tuple[str, Dose]:
     """Full pass: validate, lay out, create decks, write.
 
@@ -583,7 +592,7 @@ def write_topic(
     """
     batches, warnings, dose = build_topic(
         course, topic, words, form_in_example, novel_words, dose_history, form_check,
-        spell_check, prompt_check,
+        spell_check, prompt_check, examples,
     )
     # Counted here too, not only in text_check: that one checks a draft and
     # may not be called at all — while this receives exactly what goes into
