@@ -44,6 +44,7 @@ translations, and the note types and deck layout ship with the repo. See
 | `text_check` | Coverage of draft sentences: unknown words, form → lemma pairs, and overused words. |
 | `word_forms` | Forms and existing examples of a word from your cards. |
 | `word_paradigm` | Canonical card forms from the EKI dictionary. |
+| `grammar_covered` | Grammar you have covered in your course, which sentences may use; Claude adds a topic when you tell it. |
 | `topic_state` | What a topic deck already contains. |
 | `deck_find` | Find a deck by part of its name. |
 | `vocab_debt` / `vocab_debt_skip` | Words you keep seeing in examples but have no card for, and a way to mark them as known. |
@@ -96,6 +97,9 @@ Personal settings go in `anki-vocab.toml` (not tracked by git). Copy
 | `course` | `kursuse eesti keel::A2` | Where `topic_write` puts topics |
 | `include_decks` | top-level deck of `course` | Deck branches that count as your vocabulary |
 | `exclude_decks` | none | Branches inside them to skip |
+
+Grammar you have covered is kept in `covered-grammar.md`, a plain list, also not tracked
+by git. Claude adds to it when you say a topic is done; you can edit it by hand.
 
 Environment variables, mostly for the `env` block of the Claude config:
 

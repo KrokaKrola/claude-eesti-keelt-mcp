@@ -1,6 +1,6 @@
 ---
 name: anki-topic-cards
-description: Add Estonian A2 vocabulary straight into Anki via the anki-vocab MCP server, across all three subdecks of a topic at once (01. sõnad, 02. sõnad typein, 03. lause typein) — no CSV, and no need to browse or read existing cards first to relearn the format (it's fully specified in this skill). Example sentences are grounded in the learner's own vocabulary through the anki-vocab MCP server, so new cards reuse words they already know instead of introducing unfamiliar ones. Use whenever the user sends/pastes a list of Estonian words (with or without Russian translations, in dictionary form or as inflected forms met while reading) and asks to add them to an Anki topic deck, e.g. "добавь эти слова в анки через мцп", "закинь слова в тему ...", or names a deck like kursuse eesti keel::A2::09. Vaba aeg. Do NOT use this for CSV-file export requests (use anki-cards / anki-cards-simple / anki-verb-typein instead) or for audio-card requests (use anki-audio-cards instead).
+description: "Add Estonian A2/B1 vocabulary straight into Anki via the anki-vocab MCP server, across all three subdecks of a topic at once (01. sõnad, 02. sõnad typein, 03. lause typein) — no CSV, and no need to browse or read existing cards first to relearn the format (it's fully specified in this skill). Example sentences are grounded in the learner's own vocabulary through the anki-vocab MCP server and follow the learner's current grammar level (A2 base plus the B1 constructions already covered). Use whenever the user sends/pastes a list of Estonian words (with or without Russian translations, in dictionary form or as inflected forms met while reading) and asks to add them to an Anki topic deck, e.g. \"добавь эти слова в анки через мцп\", \"закинь слова в тему ...\", or names a deck like kursuse eesti keel::A2::09. Vaba aeg. Do NOT use this for CSV-file export requests (use anki-cards / anki-cards-simple / anki-verb-typein instead) or for audio-card requests (use anki-audio-cards instead)."
 ---
 
 # Anki Topic Cards (direct MCP, 3 subdecks)
@@ -22,7 +22,7 @@ Reading works off a local index built from a copy of the collection, so it needs
 └── 03. lause typein  (model: Estonian Word Forms with TypeIn)
 ```
 
-Default course path (unless the user gives another): `kursuse eesti keel::A2`, or whatever `course` is set to in the server's `anki-vocab.toml` — `topic_write` uses that when you omit `course`. If the user only names a topic ("Vaba aeg", "09"), assume this default root and these three subdeck names verbatim.
+Default course path (unless the user gives another): `kursuse eesti keel::A2`, or whatever `course` is set to in the server's `anki-vocab.toml` — `topic_write` uses that when you omit `course`. If the user only names a topic ("Vaba aeg", "09"), assume this default root and these three subdeck names verbatim. For a B1 deck (e.g. `kursuse eesti keel::B1::…`) pass that root as `course` — the level tag then comes out as `b1`. Never move existing topics to another level on your own.
 
 ## What you supply per word
 
@@ -100,6 +100,8 @@ One exception, and it is deliberate: the deck-03 dose below. Grounding decides w
 ```
 anki-vocab:vocab_pool(level="a2", topics=<topic words>)
 ```
+
+For a topic under a B1 root, use `level="b1"` for the topical group, but keep the `a2` palette as the main source of known words — that is where almost all of the learner's vocabulary lives at the start of a new level.
 
 It returns the first field of the learner's `01. sõnad` cards — dictionary forms: nominative for nouns, ma-infinitive for verbs, the word itself for invariant ones.
 
@@ -365,7 +367,7 @@ The loop closes either way: a word used in a sentence is indexed from it, so it
 stops counting as unknown, and later surfaces in `vocab_debt` as a candidate
 for a proper card.
 
-## Grammar rules to keep applying (condensed; full detail lives in project memory)
+## Grammar rules to keep applying
 
 - Total vs. partial object: bounded/completed action → genitive singular (or nom. plural) object; ongoing/indefinite/negated action → partitive.
 - `meeldima`: the liked thing stays nominative; the verb agrees with it, not with the person.
@@ -376,9 +378,18 @@ for a proper card.
 - Postpositions (`jaoks, ääres, järel`…) govern genitive; `pärast`/`enne` used _before_ the noun (prepositionally) in a temporal sense take **partitive**, not genitive (`pärast tööd`, `enne lõunat`).
 - Forms of the card's own word come from `word_paradigm`, not from memory. For any other form or usage you're unsure of (an inflected word inside an example, an idiom), check it in Sõnaveeb with `web_search` before committing to it — don't silently guess.
 
-## A2 sentence-simplicity rule (mandatory — see memory item on this)
+## Sentence level: A2 base + covered grammar (mandatory)
 
-Keep every example a simple, everyday A2 sentence. Avoid:
+The base level is A2. Which harder constructions the learner has already covered in their course is kept by the server: call `anki-vocab:grammar_covered()` **once at the start of every run** (workflow step 1), before composing anything.
+
+- **Listed** → allowed, and actively wanted: work each covered construction into the sentences where it fits naturally, preferring the deck-03 sentence (the one the learner produces). Aim for the newest ones (the end of the list) to show up in roughly every third or fourth deck-03 sentence of a filling — but never force one where it reads unnaturally, and keep it to one such construction per sentence.
+- **Not listed** → not learned yet: keep to the A2 rules below, even if harder grammar would make a sentence "better".
+- A covered construction **overrides** the matching ban below: if the impersonal `-takse/-akse` is on the list, it is no longer avoided.
+- An empty list means everything below applies as written.
+
+**When the learner says a topic has been covered** («прошли …», «мы уже прошли …»), call `grammar_covered(add=["…"])` right away, confirm it in one line, and use it from that same filling on. Add only what they said.
+
+The A2 base rules below still hold for everything not covered yet. Keep every example a simple, everyday sentence. Avoid:
 
 - gerund/nominalization subjects (`"...tegemine võtab aega"`, `"...leidmine on..."`)
 - passive/impersonal voice (`"...-akse/-takse"`)
@@ -392,7 +403,7 @@ Simplicity and grounding pull the same way: short everyday clauses built from kn
 
 ## Workflow
 
-1. **Gather inputs.** The word list (Estonian; may include inflected forms; translations optional) — or, if the user has none, `anki-vocab:vocab_debt()` and let them pick — and the target topic (a full deck path, or just a bare topic name/number against the default course root). If proceeding on an ambiguous topic name, state the assumed full path rather than asking, unless the ambiguity is severe.
+1. **Gather inputs.** Call `anki-vocab:grammar_covered()` (see **Sentence level** above) so you know which constructions are allowed. Then the word list (Estonian; may include inflected forms; translations optional) — or, if the user has none, `anki-vocab:vocab_debt()` and let them pick — and the target topic (a full deck path, or just a bare topic name/number against the default course root). If proceeding on an ambiguous topic name, state the assumed full path rather than asking, unless the ambiguity is severe.
 
 2. **Dedupe.** One `anki-vocab:vocab_check(words=[...])` call on the whole incoming list. It matches any inflected form, so `kübarat` finds `kübar`.
 
@@ -473,6 +484,7 @@ Simplicity and grounding pull the same way: short everyday clauses built from kn
 
      Close the report by offering to add them anyway — one line, e.g. «Скажи, если всё равно нужно добавить — сделаю карточки и для них.» If the user asks for it, run the full workflow for exactly those words, skipping step 2's filter, and reuse the forms from `word_forms` so the new cards agree with the existing ones. Never add them on your own initiative: a word already in the target topic is usually a real duplicate, while the same word arriving from a different topic may be worth a second card — that is the user's call, not yours.
 
+   - which covered constructions you used and in which deck-03 sentences (one short line; skip if the list is empty);
    - any translation you had to invent because the user didn't supply one;
    - any word `word_paradigm` did not find, whose forms you therefore made up yourself.
 

@@ -61,6 +61,7 @@ def _resolve_collection() -> tuple[Path, str | None]:
 
 COLLECTION, COLLECTION_HINT = _resolve_collection()
 INDEX = DATA_DIR / "vocab.sqlite"
+GRAMMAR_FILE = PROJECT_ROOT / "covered-grammar.md"
 
 # Anki MCP Server add-on settings: the host and port it listens on.
 # The user can change them in the add-on's config dialog. Anki's folder

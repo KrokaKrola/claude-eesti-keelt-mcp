@@ -24,7 +24,7 @@ from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
-from . import ekilex, journal
+from . import ekilex, grammar, journal
 from .flow import Flow, summary as flow_summary
 from .collection import deck_names, snapshot
 from .config import COLLECTION, COURSE, DATA_DIR, INDEX, PROJECT_ROOT
@@ -987,6 +987,29 @@ def _paradigm_lines(shown: str, paradigms: list[ekilex.Paradigm]) -> list[str]:
         )
         out.append(f"  used in the plural: {shown_plural} — also accepted on the card")
     return out
+
+
+@mcp.tool(
+    description=(
+        "Grammar the learner has already covered in the course: it decides "
+        "which constructions the example sentences may use. Read it (no "
+        "arguments) before composing sentences. When the learner says a topic "
+        "has been covered, pass it in add — it is remembered for every later "
+        "chat. Only what the learner said, never your own guess."
+    )
+)
+@traced
+def grammar_covered(add: list[str] | None = None) -> str:
+    with _lock:
+        fresh = grammar.add(add) if add else []
+        topics = grammar.covered()
+    detail("covered grammar: %d%s", len(topics), _listing(" · added: ", fresh))
+    if not topics:
+        return "nothing listed as covered yet — keep sentences to the base level"
+    head = f"added {len(fresh)}, " if add else ""
+    return f"{head}covered {len(topics)}, oldest first:\n" + "\n".join(
+        f"- {t}" for t in topics
+    )
 
 
 @mcp.tool(
