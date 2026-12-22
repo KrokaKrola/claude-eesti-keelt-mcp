@@ -329,13 +329,31 @@ def test_over_dose_line_explains_itself():
     assert "counted across calls" in out
 
 
-def test_typos_reach_the_report():
-    out, _dose = write_topic(
-        COURSE, TOPIC, [JOGI],
-        spell_check=lambda texts, taught: [("söi", texts[0])],
-        dry_run=True,
-    )
-    assert "likely typos" in out and "söi —" in out
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_typo_stops_the_write(dry_run):
+    with pytest.raises(NoteDataError) as exc:
+        write_topic(
+            COURSE, TOPIC, [JOGI],
+            spell_check=lambda texts: [("söi", texts[0])],
+            dry_run=dry_run,
+        )
+    assert "likely typo: 'söi'" in exc.value.problems[0]
+
+
+def test_wrong_forms_and_typos_come_back_together():
+    with pytest.raises(NoteDataError) as exc:
+        build(
+            [JOGI],
+            form_check=lambda words: (["jõgi: wrong"], []),
+            spell_check=lambda texts: [("söi", texts[0])],
+        )
+    assert len(exc.value.problems) == 2
+
+
+def test_spell_check_sees_examples_and_the_sentence():
+    seen = []
+    build([JOGI], spell_check=lambda texts: seen.extend(texts) or [])
+    assert seen == [et for et, _ru in [*JOGI["ex"], JOGI["sentence"]]]
 
 
 def test_short_dose_line_explains_itself():

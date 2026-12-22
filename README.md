@@ -27,9 +27,10 @@ translations, and the note types and deck layout ship with the repo. See
   Only anki-vocab is connected to Claude; it talks to the add-on itself.
 - **Forms come from the dictionary.** `word_paradigm` fetches canonical forms from the
   [EKI dictionary](https://ekilex.ee) (Ekilex API, the database behind Sõnaveeb), and
-  `topic_write` refuses to write if a card's forms disagree with it. Responses are
-  cached in the index. Without an API key, writes still go through, with a warning
-  that the forms weren't checked.
+  `topic_write` refuses to write if a card's forms disagree with it, if a word or an
+  example contains a likely typo, or if the dictionary is unavailable (no API key, no
+  network). The reply gives the reason. A word that no dictionary has can still be
+  added once you confirm it. Responses are cached in the index.
 - **Small context footprint.** The add-on's ~40 tool schemas (~15k tokens) are not
   loaded up front. `anki_tools` looks them up when they are needed and `anki_call`
   runs them.
@@ -62,7 +63,8 @@ the user in Russian. You can change that in the `instructions` in
   Reading works without it; writing needs Anki open with the add-on enabled.
 - [uv](https://docs.astral.sh/uv/) (it brings Python 3.12)
 - Claude Desktop or Claude Code
-- Optional: a free [Ekilex](https://ekilex.ee) API key for dictionary form checks
+- A free [Ekilex](https://ekilex.ee) API key: cards are not written without the
+  dictionary check (reading works without it)
 
 Tested on macOS. Linux and Windows profile paths are supported but untested.
 

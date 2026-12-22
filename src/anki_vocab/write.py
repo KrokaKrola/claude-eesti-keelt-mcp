@@ -258,6 +258,12 @@ def _validate(word: dict, seen: set[str], where: str, problems: list[str]) -> di
     return {"word": et, "pos": pos, "ru": ru, "forms": forms, "ex": ex, "sentence": sentence}
 
 
+def _drafted(words: list[dict]) -> list[str]:
+    """Every sentence of the validated words."""
+    texts = [et for w in words for et, _ru in [*w["ex"], w["sentence"]]]
+    return list(dict.fromkeys(texts))
+
+
 def build_topic(
     course: str,
     topic: str,
@@ -266,6 +272,7 @@ def build_topic(
     novel_words: Callable[[str, set[str]], tuple[list[str], list[str]]] | None = None,
     dose_history: tuple[int, list[str]] = (0, []),
     form_check: Callable[[list[dict]], tuple[list[str], list[str]]] | None = None,
+    spell_check: Callable[[list[str]], list[tuple[str, str]]] | None = None,
 ) -> tuple[list[Batch], list[str], Dose]:
     """Words → three note batches, warnings and a dose report.
 
@@ -298,9 +305,15 @@ def build_topic(
         # Forms against the dictionary — before writing, with rejection: a
         # wrong form on a card gets memorized and then has to be fixed in memory.
         wrong, unsure = form_check(clean)
-        if wrong:
-            raise NoteDataError(wrong)
+        problems += wrong
         warnings += unsure
+    if spell_check is not None:
+        problems += [
+            f"likely typo: '{word}' is in no dictionary — '{text}'"
+            for word, text in spell_check(_drafted(clean))
+        ]
+    if problems:
+        raise NoteDataError(problems)
 
     shared = [t for t in (level_tag(course),) if t] + topic_words(topic)
     root = f"{course}::{topic}"
@@ -545,7 +558,7 @@ def write_topic(
     form_in_example: Callable[[str, str], bool] | None = None,
     novel_words: Callable[[str, set[str]], tuple[list[str], list[str]]] | None = None,
     repeat_check: Callable[[list[str], set[str]], list] | None = None,
-    spell_check: Callable[[list[str], set[str]], list[tuple[str, str]]] | None = None,
+    spell_check: Callable[[list[str]], list[tuple[str, str]]] | None = None,
     form_check: Callable[[list[dict]], tuple[list[str], list[str]]] | None = None,
     dose_history: tuple[int, list[str]] = (0, []),
     dry_run: bool = False,
@@ -557,13 +570,13 @@ def write_topic(
     was respected would mean rereading the model's replies by eye.
     """
     batches, warnings, dose = build_topic(
-        course, topic, words, form_in_example, novel_words, dose_history, form_check
+        course, topic, words, form_in_example, novel_words, dose_history, form_check,
+        spell_check,
     )
     # Counted here too, not only in text_check: that one checks a draft and
     # may not be called at all — while this receives exactly what goes into
     # the deck.
     repeats = repeat_check(*_sentences(batches)) if repeat_check else []
-    typos = spell_check(*_sentences(batches)) if spell_check else []
 
     head = f"{course}::{topic}"
     lines: list[str] = []
@@ -576,7 +589,7 @@ def write_topic(
         lines.append("  first note of 01: " + json.dumps(example, ensure_ascii=False))
         return (
             "\n".join(
-                lines + _typo_lines(typos) + _dose_lines(dose)
+                lines + _dose_lines(dose)
                 + _repeat_lines(repeats) + _warning_lines(warnings)
             ),
             dose,
@@ -601,7 +614,7 @@ def write_topic(
 
     return (
         "\n".join(
-            [f"{head} — {total} notes"] + lines + _typo_lines(typos)
+            [f"{head} — {total} notes"] + lines
             + _dose_lines(dose) + _repeat_lines(repeats) + _warning_lines(warnings)
         ),
         dose,
@@ -627,14 +640,6 @@ def _sentences(batches: list[Batch]) -> tuple[list[str], set[str]]:
         note["fields"]["Form1"].strip().lower() for note in batches[0].notes
     }
     return texts, taught
-
-
-def _typo_lines(typos: list[tuple[str, str]]) -> list[str]:
-    if not typos:
-        return []
-    return ["", "⚠ not in the dictionary — likely typos, fix before writing:"] + [
-        f"  {word} — '{text}'" for word, text in typos
-    ]
 
 
 def _repeat_lines(repeats: list) -> list[str]:

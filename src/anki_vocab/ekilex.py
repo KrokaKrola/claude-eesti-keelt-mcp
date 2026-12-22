@@ -54,6 +54,12 @@ class Paradigm:
     def slot(self, code: str) -> list[str]:
         return self.forms.get(code, [])
 
+    def has(self, form: str) -> bool:
+        known = {self.word.lower()}.union(
+            v.lower() for values in self.forms.values() for v in values
+        )
+        return form.lower() in known
+
 
 def api_key() -> str | None:
     if key := os.environ.get("EKILEX_API_KEY", "").strip():

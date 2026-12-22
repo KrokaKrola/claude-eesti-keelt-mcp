@@ -619,59 +619,141 @@ def _drafted_sentences(words: list) -> list[str]:
     return out
 
 
-def _dictionary_check(vocab: Vocab):
+def _unknown_words(vocab: Vocab, found: list[str]) -> set[str]:
+    """Words neither Vabamorf nor EKI has: likely typos.
+
+    Vabamorf alone isn't enough: it doesn't know 'fotokas'. EKI searches by
+    headword, so an inflected form is looked up through its guessed lemmas
+    and must appear in the paradigm: 'sügiseseid' guesses a real word but
+    is not one of its forms.
+    """
+    suspects = {w.lower() for w in found if not vocab.lem.in_dictionary(w.lower())}
+    if not suspects:
+        return set()
+    headwords = {
+        w: sorted({w} | {lemma for lemma, _ in vocab.lem.variants(w)}) for w in suspects
+    }
+    entries = ekilex.Dictionary(vocab.con).lookup_many(
+        sorted({h for hs in headwords.values() for h in hs})
+    )
+    return {
+        w for w, hs in headwords.items()
+        if not any(p.has(w) for h in hs for p in entries.get(h, []))
+    }
+
+
+class _Unlisted:
+    """Words no dictionary has: rejected until the learner confirms them."""
+
+    def __init__(self, confirmed: list[str] | None):
+        self.confirmed = {w.strip().lower() for w in confirmed or []}
+        self.to_ask: list[str] = []
+        self.accepted: list[str] = []
+        self._settled: set[str] = set()  # forms already covered by their word
+
+    def reject_word(self, word: str, unknown: set[str]) -> set[str]:
+        """Unknown parts of a taught word that are still unconfirmed.
+
+        The word stands for its forms, in the question and in the answer.
+        Confirming a known word does not cover a misspelt form of it.
+        """
+        headword = word.strip().lower()
+        if unknown.isdisjoint(p.lower() for p in split_words(headword)):
+            return {u for u in sorted(unknown) if self.reject(u)}
+        self._settled |= unknown
+        return unknown if self._refuse(headword) else set()
+
+    def reject(self, token: str) -> bool:
+        return token not in self._settled and self._refuse(token)
+
+    def _refuse(self, name: str) -> bool:
+        refused = name not in self.confirmed
+        names = self.to_ask if refused else self.accepted
+        if name not in names:
+            names.append(name)
+        return refused
+
+    def question(self) -> str:
+        if not self.to_ask:
+            return ""
+        return (
+            f"\nin no dictionary: {', '.join(self.to_ask)}. A misspelling — fix it. "
+            "If the spelling is right, ask the learner whether to add it anyway, "
+            "and only after an explicit yes repeat the call with it in "
+            "confirmed_words. Never confirm on the learner's behalf."
+        )
+
+    def note(self) -> str:
+        if not self.accepted:
+            return ""
+        return (
+            "\n\n⚠ in no dictionary, accepted on the learner's confirmation, "
+            f"NOT checked: {', '.join(self.accepted)}"
+        )
+
+
+def _dictionary_check(vocab: Vocab, unlisted: _Unlisted):
     """Word forms against the EKI dictionary — before writing, rejecting on mismatch.
 
     Doesn't depend on whether the model called word_paradigm: 'kudub' for
     koob and 'kesküte' for keskküte would get through here too if only the
-    model checked them. Dictionary unavailable — write, but say the forms
-    weren't checked.
+    model checked them. An unavailable dictionary raises EkilexError and
+    stops the write.
     """
     def check(words: list[dict]) -> tuple[list[str], list[str]]:
-        lexical = [w for w in words if len({f.lower() for f in w["forms"]}) > 1]
-        if not lexical:
-            return [], []
-        try:
-            found = ekilex.Dictionary(vocab.con).lookup_many([w["word"] for w in lexical])
-        except ekilex.EkilexError as exc:
-            check.unchecked = str(exc)
-            return [], [f"forms NOT checked against the dictionary: {exc}"]
+        found = ekilex.Dictionary(vocab.con).lookup_many([w["word"] for w in words])
         problems: list[str] = []
         warnings: list[str] = []
-        for w in lexical:
-            verb = w["pos"] == "глагол"
+        for w in words:
+            paradigms = found[w["word"].strip().lower()]
+            if not paradigms:
+                parts = [part for f in [w["word"], *w["forms"]] for part in split_words(f)]
+                if refused := unlisted.reject_word(w["word"], _unknown_words(vocab, parts)):
+                    problems.append(
+                        f"{w['word']}: likely typo, in no dictionary: "
+                        + ", ".join(sorted(refused))
+                    )
+                    continue
+            if len({f.lower() for f in w["forms"]}) == 1:
+                continue
             wrong, unsure = ekilex.check_forms(
-                w["word"], verb, w["forms"], found[w["word"].strip().lower()],
+                w["word"], w["pos"] == "глагол", w["forms"], paradigms,
                 form_labels(w["pos"], w["forms"]) or (),
             )
             problems += wrong
             warnings += unsure
-        check.checked = len(lexical)
+        check.checked = len(words)
         return problems, warnings
 
     check.checked = 0
-    check.unchecked = None
     return check
 
 
-def _spell_check(vocab: Vocab):
-    """Words not in the dictionary — across everything that goes into the deck.
+def _spell_check(vocab: Vocab, unlisted: _Unlisted):
+    """Likely typos across every sentence that would go into the deck.
 
     'Laps söi' (for sõi) and 'mustad mureled' (for murelid) were written
-    as is: text_check showed them as new words, and that line can't tell
-    a typo from a new word.
+    as is: a warning in the report arrived after the write. The learner's
+    cards are not consulted: once 'samla' was on a card, it counted as known.
     """
-    def find(sentences: list[str], taught: set[str]) -> list[tuple[str, str]]:
-        goal = vocab.goal(taught)
-        find.found = [
-            (word, text)
-            for text in sentences
-            for word in vocab.check_sentence(text, targets=goal).typos
-        ]
-        return find.found
+    def find(sentences: list[str]) -> list[tuple[str, str]]:
+        tokens = [(w, text) for text in sentences for w in _checkable(vocab, text)]
+        unknown = _unknown_words(vocab, [w for w, _ in tokens])
+        refused = {w for w in sorted(unknown) if unlisted.reject(w)}
+        return [(w, text) for w, text in tokens if w in refused]
 
-    find.found = []
     return find
+
+
+def _checkable(vocab: Vocab, text: str) -> list[str]:
+    """Words of a sentence except names: Vabamorf marks 'Tallinn', and
+    a capital mid-sentence gives away 'Netflix'."""
+    tokens = split_words(text)
+    return list(dict.fromkeys(
+        w.lower()
+        for i, (w, (_lemma, code)) in enumerate(zip(tokens, vocab.lem.sentence(tokens)))
+        if code != "H" and not (i and w[0].isupper())
+    ))
 
 
 @mcp.tool(
@@ -697,6 +779,10 @@ def _spell_check(vocab: Vocab):
         "Forms are checked against the EKI dictionary before writing: a form "
         "the dictionary does not have rejects the whole call and the reply "
         "shows the right one — take the forms from word_paradigm first. "
+        "Nothing is written either when that dictionary is unavailable or when "
+        "a word or an example contains a likely typo; the reply gives the reason. "
+        "confirmed_words — words found in no dictionary that the learner "
+        "explicitly told you to add anyway; ask first, never fill it in yourself. "
         "Up to 25 words per call. Validation runs before the write: on bad "
         "data no note is created at all and every complaint comes back at "
         "once. dry_run=true shows what would be written, touching nothing.\n"
@@ -714,12 +800,13 @@ def topic_write(
     words: list[dict],
     course: str = COURSE,
     dry_run: bool = False,
+    confirmed_words: list[str] | None = None,
 ) -> str:
     with _lock:
         vocab = _fresh()
         seek_repeats = _repeat_check(vocab, topic)
-        seek_typos = _spell_check(vocab)
-        seek_forms = _dictionary_check(vocab)
+        unlisted = _Unlisted(confirmed_words)
+        seek_forms = _dictionary_check(vocab, unlisted)
         dose_key = f"{course}::{topic}".strip().lower()
         if dry_run:
             _flow.note("topic_write_dry", topic=topic)
@@ -739,7 +826,7 @@ def topic_write(
                 form_in_example=_form_in_example(vocab),
                 novel_words=_novel_words(vocab),
                 repeat_check=seek_repeats,
-                spell_check=seek_typos,
+                spell_check=_spell_check(vocab, unlisted),
                 form_check=seek_forms,
                 dose_history=vocab.dose_history(dose_key),
                 dry_run=dry_run,
@@ -747,12 +834,20 @@ def topic_write(
         except NoteDataError as exc:
             detail("⚠ nothing written, data errors %d: %s",
                    len(exc.problems), " · ".join(exc.problems))
-            return "nothing written, fix the data:\n" + "\n".join(
+            return "nothing written, the words cannot be added until this is fixed:\n" + "\n".join(
                 f"  {p}" for p in exc.problems
+            ) + unlisted.question()
+        except ekilex.EkilexError as exc:
+            detail("⚠ nothing written, EKI dictionary unavailable: %s", exc)
+            return (
+                "nothing written: the words cannot be added right now — the EKI "
+                f"dictionary is unavailable, so they cannot be checked.\nreason: {exc}\n"
+                "Tell the learner the reason and do not write the cards another way."
             )
         except AnkiError as exc:
             detail("⚠ nothing written: %s", exc)
             return f"nothing written: {exc}"
+        report += unlisted.note()
         # The full report, not just its numbers: it is the record of what
         # went into the deck, and only here does it outlive the chat.
         detail("%s%s\n%s", topic, " · dry run" if dry_run else "",
@@ -767,25 +862,18 @@ def topic_write(
             ", ".join(dose.new) or "none",
             f" · earlier in this topic fill: words {dose.prior_words}, new "
             f"{len(dose.prior_new)}" if dose.prior_words else "",
-            f" · half-known {len(dose.half)}: {', '.join(dose.half)}"
+            f" · half-known {len(dose.half)}: {', '.join(dose.half)}" if dose.half else "",
             f" · ⚠ two new words at once in {len(dose.crowded)} sent."
             if dose.crowded else "",
         )
         _log_monotony(seek_repeats.found)
-        if seek_forms.unchecked:
-            detail("⚠ forms not checked against the dictionary: %s", seek_forms.unchecked)
-        else:
-            detail("forms checked against the EKI dictionary: words %d", seek_forms.checked)
-        if seek_typos.found:
-            detail("⚠ typos?: %s", ", ".join(w for w, _ in seek_typos.found))
+        detail("checked against the EKI dictionary: words %d", seek_forms.checked)
         _journal_extra.get().update({
             "dose": {
                 "new": dose.new, "half": dose.half, "expected": dose.expected,
                 "prior_words": dose.prior_words, "prior_new": dose.prior_new,
                 "short": dose.short, "over": dose.over,
             },
-            "typos": seek_typos.found,
-            "forms_unchecked": seek_forms.unchecked,
         })
         if not dry_run:
             vocab.record_dose(dose_key, dose.words, dose.new)

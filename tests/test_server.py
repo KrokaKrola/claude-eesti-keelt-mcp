@@ -65,3 +65,153 @@ def test_phrasal_verb_form_is_found_in_its_example():
     assert check("saan teada", "Ma saan teada homme.")
     assert check("teada saama", "Ta tuli hinda teada saama.")
     assert check("teada saada", "Ma tahan seda kiiresti teada.") is False
+
+
+# --- topic_write refuses what it can't vouch for ---------------------------
+
+SAMMAL = {
+    "word": "sammal", "pos": "существительное", "ru": "мох",
+    "forms": ["Sammal", "sambla", "sammalt", "samblaid"],
+    "ex": [["Sammal on pehme.", "Мох мягкий."],
+           ["Suur kivi oli sambla all.", "Большой камень был подо мхом."],
+           ["Lapsed korjasid sammalt.", "Дети собирали мох."]],
+    "sentence": ["Koer magas pehmel samblal.", "Собака спала на мягком мху."],
+}
+SAMMAL_EKI = [{"word": "sammal", "word_class": "noomen", "forms": {
+    "SgN": ["sammal"], "SgG": ["sambla"], "SgP": ["sammalt"], "PlP": ["samblaid"]}}]
+FOTOKAS_EKI = [{"word": "fotokas", "word_class": "noomen", "forms": {"SgP": ["fotokat"]}}]
+
+
+@pytest.fixture
+def eki(monkeypatch):
+    entries = {"sammal": SAMMAL_EKI, "fotokas": FOTOKAS_EKI}
+    monkeypatch.setattr(server.ekilex, "api_key", lambda: "k")
+    monkeypatch.setattr(server.ekilex, "fetch", lambda word, key: entries.get(word, []))
+    return entries
+
+
+@pytest.fixture
+def anki_calls(monkeypatch):
+    from anki_vocab import write
+
+    calls = []
+
+    def fake(tool, args, timeout=60.0):
+        calls.append(tool)
+        raise write.AnkiError("test add-on")
+
+    monkeypatch.setattr(write, "call", fake)
+    return calls
+
+
+def write_words(*words, **kw):
+    return server.topic_write(topic="99. Test", words=list(words), **kw)
+
+
+def test_correct_word_passes_the_checks(eki, anki_calls):
+    assert "dry run" in write_words(SAMMAL, dry_run=True)
+    write_words(SAMMAL)
+    assert anki_calls
+
+
+def test_unavailable_dictionary_stops_the_write(monkeypatch, anki_calls):
+    monkeypatch.setattr(server.ekilex, "api_key", lambda: "k")
+
+    def offline(word, key):
+        raise server.ekilex.EkilexError("Ekilex unreachable: offline")
+
+    monkeypatch.setattr(server.ekilex, "fetch", offline)
+    out = write_words(SAMMAL)
+    assert out.startswith("nothing written") and "Ekilex unreachable: offline" in out
+    assert anki_calls == []
+
+
+def test_missing_key_stops_the_write(monkeypatch, anki_calls):
+    monkeypatch.setattr(server.ekilex, "api_key", lambda: None)
+    out = write_words(SAMMAL)
+    assert out.startswith("nothing written") and "no Ekilex API key" in out
+    assert anki_calls == []
+
+
+def test_typo_in_the_sentence_stops_the_write(eki, anki_calls):
+    """20.10: 'samla' and 'samlal' passed as new words and reached the deck."""
+    out = write_words({**SAMMAL, "sentence": ["Koer magas pehmel samlal.", "…"]})
+    assert out.startswith("nothing written") and "'samlal'" in out
+    assert anki_calls == []
+
+
+def test_misspelt_invariant_word_is_rejected(eki, anki_calls):
+    niiet = {"word": "niiet", "pos": "союз", "ru": "так что", "forms": ["niiet"],
+             "ex": [["Niiet me alustame.", "Так что начинаем."]],
+             "sentence": ["Niiet asi on selge.", "Так что дело ясно."]}
+    out = write_words(niiet)
+    assert "niiet: likely typo" in out and anki_calls == []
+
+
+def test_word_only_eki_knows_is_not_a_typo(eki):
+    out = write_words({**SAMMAL, "sentence": ["Mul on uus fotokas.", "…"]}, dry_run=True)
+    assert "dry run" in out
+
+
+def test_name_inside_a_sentence_is_not_a_typo(eki):
+    out = write_words({**SAMMAL, "sentence": ["Me vaatame Netflixi.", "…"]}, dry_run=True)
+    assert "dry run" in out
+
+
+def test_typo_already_on_a_card_is_still_a_typo(eki, anki_calls):
+    server.vocab_check(words=["x"])  # opens the index
+    server._con.execute(
+        "insert into lemma (lemma, topics, forms, n_notes, n_word_notes)"
+        " values ('samlal', '[]', '[]', 1, 1)"
+    )
+    out = write_words({**SAMMAL, "sentence": ["Koer magas pehmel samlal.", "…"]})
+    assert "'samlal'" in out and anki_calls == []
+
+
+# --- a word in no dictionary goes in only on the learner's word -------------
+
+RARE = {
+    "word": "krõbuskikas", "pos": "существительное", "ru": "хрустяшка",
+    "forms": ["Krõbuskikas", "krõbuskika", "krõbuskikat"],
+    "ex": [["See on krõbuskikas.", "Это хрустяшка."],
+           ["Krõbuskika hind on kõrge.", "Цена хрустяшки высокая."],
+           ["Ma ostan krõbuskikat.", "Я покупаю хрустяшку."]],
+    "sentence": ["Uus krõbuskikas on kallis.", "Новая хрустяшка дорогая."],
+}
+
+
+def test_unlisted_word_is_returned_as_a_question(eki, anki_calls):
+    out = write_words(SAMMAL, RARE)
+    assert "in no dictionary: krõbuskikas." in out
+    assert "ask the learner" in out and "confirmed_words" in out
+    assert anki_calls == []
+
+
+def test_confirmed_word_is_written_and_marked_unchecked(eki, anki_calls):
+    out = write_words(RARE, confirmed_words=["Krõbuskikas"], dry_run=True)
+    assert "dry run" in out and "NOT checked: krõbuskikas" in out
+    write_words(RARE, confirmed_words=["krõbuskikas"])
+    assert anki_calls
+
+
+def test_confirmation_covers_only_the_named_word(eki, anki_calls):
+    typo = {**SAMMAL, "sentence": ["Koer magas pehmel samlal.", "…"]}
+    out = write_words(RARE, typo, confirmed_words=["krõbuskikas"])
+    assert "in no dictionary: samlal." in out and anki_calls == []
+
+
+def test_confirmation_does_not_override_eki_forms(eki, anki_calls):
+    wrong = {**SAMMAL, "forms": ["Sammal", "samla", "sammalt", "samblaid"]}
+    out = write_words(wrong, confirmed_words=["sammal", "samla"])
+    assert "the dictionary has sambla" in out and anki_calls == []
+
+
+def test_confirmation_does_not_replace_an_unavailable_dictionary(monkeypatch, anki_calls):
+    monkeypatch.setattr(server.ekilex, "api_key", lambda: None)
+    out = write_words(RARE, confirmed_words=["krõbuskikas"])
+    assert "EKI dictionary is unavailable" in out and anki_calls == []
+
+
+def test_no_question_when_every_word_is_known(eki):
+    out = write_words(SAMMAL, dry_run=True)
+    assert "confirmed" not in out and "NOT checked" not in out

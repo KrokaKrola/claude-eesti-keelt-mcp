@@ -139,7 +139,7 @@ def create_note_types(missing: list[dict]) -> bool:
 
 def check_ekilex() -> None:
     if not ekilex.api_key():
-        say(WARN, "Ekilex key: not set — card forms won't be checked against the dictionary",
+        say(WARN, "Ekilex key: not set — cards can't be written without the dictionary check",
             "get a free key in your profile at https://ekilex.ee, then set EKILEX_API_KEY\n"
             "or save it to data/ekilex_api_key")
         return

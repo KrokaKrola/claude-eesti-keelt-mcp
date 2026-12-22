@@ -224,6 +224,8 @@ If the user says to go ahead: compose from your own knowledge of the topic, skip
 
 **`topic_write` failing is a different thing.** Reading works with Anki closed, writing does not. If the call answers «cannot reach the add-on … Is Anki running?», the drafted cards are intact and nothing was written: ask the user to open Anki, then call again with the same words.
 
+**The EKI dictionary being unavailable also stops the write.** If `topic_write` answers «the EKI dictionary is unavailable», nothing was written. Tell the user that the words cannot be added right now and quote the reason (no key, no network, an API error). Keep the drafts and call again when they ask; never write the cards through `anki_call` instead.
+
 ### Reading the marks
 
 `vocab_check` and `text_check` use three marks:
@@ -423,7 +425,9 @@ Simplicity and grounding pull the same way: short everyday clauses built from kn
 
    `course` defaults to the server's configured course (`kursuse eesti keel::A2` unless changed); pass it only when the user names another root. Up to 25 words per call — split a longer list across calls (deck 02 now makes up to four notes per word, and the add-on caps a batch at 100).
 
-   Validation runs before anything is written: if an entry is malformed the call creates **no notes at all** and returns every complaint at once. Fix them all in one pass and call again. Duplicate filtering is not its job — step 2 already did that properly. Part of that validation is the dictionary: every form is checked against EKI, and a form the dictionary does not have (`'kudun' — the dictionary has koon`) rejects the call with the right form in the reply. Take the dictionary's form; don't argue with it.
+   Validation runs before anything is written: if an entry is malformed the call creates **no notes at all** and returns every complaint at once. Fix them all in one pass and call again. Duplicate filtering is not its job — step 2 already did that properly. Part of that validation is the dictionary: every form is checked against EKI, and a form the dictionary does not have (`'kudun' — the dictionary has koon`) rejects the call with the right form in the reply. Take the dictionary's form; don't argue with it. A word that is in no dictionary (`likely typo: 'samla' is in no dictionary`) rejects the call too, in the word itself or in any example: fix the spelling, or use another word in the example.
+
+   **A word in no dictionary that is spelled correctly** (slang, a very new word) goes in only if the user says so. Ask by name — «слова X нет ни в одном словаре, возможно, это опечатка. Всё равно добавить?» — and wait for the answer. On an explicit yes, repeat the call with `confirmed_words=["X"]`; on a no, repeat it without the word. Never fill `confirmed_words` in on your own judgment, and never for a word the user hasn't answered about. Confirming a word covers the forms you sent for it, so say in the report that those forms were not checked.
 
    If the call reports an error mid-write, some subdecks may already hold notes. Say so plainly in the report: **Ctrl+Z in Anki undoes the batch**.
 
@@ -435,7 +439,7 @@ Simplicity and grounding pull the same way: short everyday clauses built from kn
 9. **Report back in Russian**, concisely. The `anki-vocab` tools answer in English to save tokens — that is between you and them; what reaches the user is Russian, including the words you quote from `new words` and `low` lines.
    - how many notes went into each deck;
    - average coverage from `text_check`, and any sentence still marked `low` with the reason;
-   - a `not in the dictionary — likely typos` line (from `text_check` or `topic_write`) is never something to report and move on from: fix the spelling before writing — `söi` for `sõi` reached the deck exactly that way. If you believe the word is right (a loanword the dictionary lacks), check it in Sõnaveeb and say so;
+   - a `not in the dictionary — likely typos` line from `text_check` means fix the spelling before writing: `topic_write` rejects the call otherwise. If a word the user asked for is rejected as a likely typo, tell them it was not added and why, and ask whether to add it anyway (step above);
    - anything still on `leaning too hard on` after the rewrites, and why it stayed (`already heavy in this topic` is a preference and does not belong in the report);
    - **новые слова в предложениях** — the words you put into the deck-03 sentences on purpose: word, translation, and the sentence each went into. Close the list by offering to make cards for any of them in decks 01/02 — that is the learner's call, not yours;
    - **кандидаты в следующую тему** — the rest of the `new words` line from the last `text_check`, i.e. whatever turned up beyond the deliberate dose. If it listed nothing, write «нет». Don't extend the list from your own sense of what's new, and don't drop anything from it;
@@ -463,7 +467,7 @@ Simplicity and grounding pull the same way: short everyday clauses built from kn
      Close the report by offering to add them anyway — one line, e.g. «Скажи, если всё равно нужно добавить — сделаю карточки и для них.» If the user asks for it, run the full workflow for exactly those words, skipping step 2's filter, and reuse the forms from `word_forms` so the new cards agree with the existing ones. Never add them on your own initiative: a word already in the target topic is usually a real duplicate, while the same word arriving from a different topic may be worth a second card — that is the user's call, not yours.
 
    - any translation you had to invent because the user didn't supply one;
-   - any word `word_paradigm` did not find, whose forms you therefore made up yourself; and say so if `topic_write` answered `forms NOT checked against the dictionary` (no key or no network).
+   - any word `word_paradigm` did not find, whose forms you therefore made up yourself.
 
 ## Worked example (for calibration only — write fresh sentences, don't reuse these verbatim)
 

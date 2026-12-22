@@ -86,24 +86,24 @@ It checks each piece in turn and tells you what to fix:
    [`anki/note-types/`](../anki/note-types). That's the only change it makes in Anki,
    and only if you answer `y`. If a note type with the same name but different fields
    already exists, it reports the mismatch and changes nothing.
-5. Checks the optional Ekilex key (step 5).
+5. Checks the Ekilex key (step 5).
 6. Prints the exact config for Claude Desktop and Claude Code, with the paths on your
    machine filled in.
 
 Run it again whenever something looks off. It's safe to repeat.
 
-## 5. Dictionary checks (optional, recommended)
+## 5. Dictionary key (needed for writing)
 
 With a free [Ekilex](https://ekilex.ee) API key, Claude takes word forms from the EKI
 dictionary (the database behind Sõnaveeb) instead of guessing, and `topic_write`
-refuses forms that disagree with it.
+refuses forms that disagree with it, as well as likely typos.
 
 1. Sign up at ekilex.ee and copy the API key from your profile.
 2. Save it to `data/ekilex_api_key`, or set `EKILEX_API_KEY` in the server's `env` in
    the Claude config.
 
-Without the key everything still works. Writes then carry a warning that the forms
-weren't checked.
+Without the key reading still works, but `topic_write` writes nothing and says why. The
+same happens while the dictionary can't be reached.
 
 ## 6. Connect Claude
 
