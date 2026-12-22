@@ -191,6 +191,38 @@ class Lemmatizer:
             for tok, entry in zip(tokens, raw)
         ]
 
+    def declines_like(self, word: str) -> list[list[tuple[str, str]]]:
+        """Words whose forms this noun or adjective shares, per analysis.
+
+        (prefix, base) pairs, closest first: kokakool → ('koka', 'kool'),
+        plural kindad → ('', 'kinnas'). Compounds are split without
+        guessing: a guessed split would lend real forms to a typo. A plural's
+        lemma may be a guess (baleriinad) — borrow_forms verifies it.
+        """
+        key = word.strip().lower()
+        try:
+            raw = self.vm.analyze([key], disambiguate=False, guess=False, propername=False)
+        except Exception:
+            return []
+        out = []
+        for a in (a for entry in raw for a in entry.get("analysis", ())):
+            lemma, parts = a["lemma"], a["root_tokens"]
+            own_form = lemma == key or a["form"] == "pl n"
+            if a["partofspeech"] not in "SA" or not own_form or "".join(parts) != lemma:
+                continue
+            bases = [("", lemma)] if lemma != key else []
+            bases += [
+                ("".join(parts[:i]), "".join(parts[i:])) for i in range(1, len(parts))
+            ]
+            if bases and bases not in out:
+                out.append(bases)
+        known = {base for bases in out for _, base in bases}
+        out += [
+            [("", lemma)] for lemma, _ in self.variants(key)
+            if lemma != key and lemma not in known
+        ]
+        return out
+
     def is_name(self, word: str) -> bool:
         """Proper name: all analyses are H (Tallinn, Eesti).
 

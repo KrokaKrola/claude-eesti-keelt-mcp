@@ -411,7 +411,7 @@ Simplicity and grounding pull the same way: short everyday clauses built from kn
    before composing, not after**: retrofitting a new word into a finished
    sentence is what turns into "no new words this time".
 
-6. **Forms from the dictionary.** One `anki-vocab:word_paradigm(words=[every word you are carding])` call. Take the forms from it: four for a declinable word (three where it says `no partitive plural`, or where the plural is unused — see Mass nouns), three for a verb, one for `invariant`. A word it does not find (`not in the dictionary`) is either misspelt — check — or genuinely missing (a rare compound): then compose the forms yourself and name the word in the report.
+6. **Forms from the dictionary.** One `anki-vocab:word_paradigm(words=[every word you are carding])` call. Take the forms from it: four for a declinable word (three where it says `no partitive plural`, or where the plural is unused — see Mass nouns), three for a verb, one for `invariant`. A word it does not find (`not in the dictionary`) is either misspelt — check — or genuinely missing: then compose the forms yourself and name the word in the report. `EKI lists no forms for it: taken from kool` means the forms come from the last part of the compound (`kokakool` → `kool`) or from the singular (`kindad` → `kinnas`): use them, `topic_write` checks against the same ones. `in EKI, but without forms` means nothing could be checked: send one form if the word is invariant, otherwise name it in the report.
 
    **Per word**: with those forms, and write the example sentences/translations per the grammar and A2-simplicity rules, **composing from the palette** — placing one dose word in every `NEW_EVERY`-th deck-03 sentence, and nothing new anywhere else on purpose.
 

@@ -215,3 +215,60 @@ def test_confirmation_does_not_replace_an_unavailable_dictionary(monkeypatch, an
 def test_no_question_when_every_word_is_known(eki):
     out = write_words(SAMMAL, dry_run=True)
     assert "confirmed" not in out and "NOT checked" not in out
+
+
+# --- nouns EKI gives no forms for -------------------------------------------
+
+def noun(word, gen, part, plural, **extra):
+    return [{"word": word, "word_class": "noomen", "forms": {
+        "SgN": [word], "SgG": [gen], "SgP": [part], "PlP": [plural],
+        **{code: [v] for code, v in extra.items()}}}]
+
+
+BARE = {
+    "kokakool": [{"word": "kokakool", "word_class": "", "forms": {}}],
+    "kindad": [{"word": "kindad", "word_class": "", "forms": {}}],
+    "põhjuseta": [{"word": "põhjuseta", "word_class": "", "forms": {}}],
+    "kool": noun("kool", "kooli", "kooli", "koole"),
+    "album": noun("album", "albumi", "albumit", "albumeid"),
+    "baleriina": noun("baleriina", "baleriina", "baleriinat", "baleriinasid",
+                      PlN="baleriinad", PlG="baleriinade"),
+    "kinnas": noun("kinnas", "kinda", "kinnast", "kindaid", PlN="kindad", PlG="kinnaste"),
+}
+
+
+def card(word, *forms):
+    return {**SAMMAL, "word": word, "ru": word, "forms": list(forms)}
+
+
+@pytest.mark.parametrize("good", [
+    card("kokakool", "Kokakool", "kokakooli", "kokakooli", "kokakoole"),
+    card("koolialbum", "Koolialbum", "koolialbumi", "koolialbumit", "koolialbumeid"),
+    card("kindad", "Kindad", "kinnaste", "kindaid"),
+    card("baleriinad", "Baleriinad", "baleriinade", "baleriinasid"),
+])
+def test_right_forms_of_an_unlisted_noun_pass(eki, good):
+    eki.update(BARE)
+    out = write_words(good, dry_run=True)
+    assert "dry run" in out and "not verified" not in out
+
+
+@pytest.mark.parametrize("bad,base,right", [
+    (card("kokakool", "Kokakool", "kokakoolu", "kokakooli"), "kool", "kokakooli"),
+    (card("koolialbum", "Koolialbum", "koolialbumi", "koolialbumi"), "album", "koolialbumit"),
+    (card("kindad", "Kindad", "kindade", "kindaid"), "kinnas", "kinnaste"),
+    (card("baleriinad", "Baleriinad", "baleriinade", "baleriinaid"), "baleriina", "baleriinasid"),
+])
+def test_wrong_forms_of_an_unlisted_noun_are_rejected(eki, anki_calls, bad, base, right):
+    eki.update(BARE)
+    out = write_words(bad)
+    assert f"declines like {base}: {right}" in out and anki_calls == []
+
+
+def test_word_paradigm_borrows_forms_and_says_so(eki):
+    eki.update(BARE)
+    out = server.word_paradigm(words=["kokakool", "kindad", "põhjuseta"])
+    assert "kokakool / kokakooli / kokakooli / kokakoole" in out
+    assert "taken from kool" in out and "taken from kinnas" in out
+    assert "kindad / kinnaste" in out
+    assert "põhjuseta — in EKI, but without forms" in out

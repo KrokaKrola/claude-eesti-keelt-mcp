@@ -701,11 +701,18 @@ def _dictionary_check(vocab: Vocab, unlisted: _Unlisted):
     stops the write.
     """
     def check(words: list[dict]) -> tuple[list[str], list[str]]:
-        found = ekilex.Dictionary(vocab.con).lookup_many([w["word"] for w in words])
+        dictionary = ekilex.Dictionary(vocab.con)
+        found = dictionary.lookup_many([w["word"] for w in words])
         problems: list[str] = []
         warnings: list[str] = []
         for w in words:
             paradigms = found[w["word"].strip().lower()]
+            verb, base = w["pos"] == "глагол", ""
+            if not verb and not ekilex.has_forms(paradigms):
+                base, borrowed = ekilex.borrow_forms(
+                    dictionary, w["word"], vocab.lem.declines_like(w["word"])
+                )
+                paradigms = borrowed or paradigms
             if not paradigms:
                 parts = [part for f in [w["word"], *w["forms"]] for part in split_words(f)]
                 if refused := unlisted.reject_word(w["word"], _unknown_words(vocab, parts)):
@@ -717,8 +724,8 @@ def _dictionary_check(vocab: Vocab, unlisted: _Unlisted):
             if len({f.lower() for f in w["forms"]}) == 1:
                 continue
             wrong, unsure = ekilex.check_forms(
-                w["word"], w["pos"] == "глагол", w["forms"], paradigms,
-                form_labels(w["pos"], w["forms"]) or (),
+                w["word"], verb, w["forms"], paradigms,
+                form_labels(w["pos"], w["forms"]) or (), base,
             )
             problems += wrong
             warnings += unsure
@@ -910,6 +917,11 @@ def word_paradigm(words: list[str]) -> str:
                 for w, paradigms in found.items() if not paradigms
             }
             by_lemma = dictionary.lookup_many([l for ls in lemmas.values() for l in ls])
+            borrowed = {
+                w: ekilex.borrow_forms(dictionary, w, vocab.lem.declines_like(w))
+                for w, paradigms in {**by_lemma, **found}.items()
+                if not ekilex.has_forms(paradigms)
+            }
         except ekilex.EkilexError as exc:
             detail("⚠ dictionary unavailable: %s", exc)
             return f"dictionary unavailable: {exc}"
@@ -919,13 +931,18 @@ def word_paradigm(words: list[str]) -> str:
         shown = word
         if not paradigms:
             hits = [(l, by_lemma[l]) for l in lemmas.get(word, []) if by_lemma.get(l)]
+            if not hits and borrowed[word][1]:
+                hits = [(word, [])]
             if not hits:
                 missing.append(word)
                 lines.append(f"{word} — not in the dictionary: check the spelling")
                 continue
             lemma, paradigms = hits[0]
-            shown = f"{word} → {lemma}"
-        lines += _paradigm_lines(shown, paradigms)
+            shown = word if lemma == word else f"{word} → {lemma}"
+        base, forms = borrowed.get(shown.split(" → ")[-1], ("", []))
+        lines += _paradigm_lines(shown, forms or paradigms)
+        if forms:
+            lines.append(f"  EKI lists no forms for it: taken from {base}")
     _flow.note("word_paradigm", words=list(found) + [
         l for ls in lemmas.values() for l in ls if by_lemma.get(l)
     ])
@@ -938,6 +955,9 @@ def word_paradigm(words: list[str]) -> str:
 def _paradigm_lines(shown: str, paradigms: list[ekilex.Paradigm]) -> list[str]:
     if ekilex.is_invariant(paradigms):
         return [f"{shown} — invariant: send 1 form"]
+    if not ekilex.has_forms(paradigms):
+        return [f"{shown} — in EKI, but without forms: send 1 form if it is "
+                "invariant, otherwise its forms cannot be verified"]
     classes = {p.word_class for p in paradigms}
     kinds = ([False] if classes - {"verb"} else []) + ([True] if "verb" in classes else [])
     out = []

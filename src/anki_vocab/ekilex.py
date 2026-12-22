@@ -193,9 +193,47 @@ def is_verb(paradigms: list[Paradigm]) -> bool:
 
 
 def is_invariant(paradigms: list[Paradigm]) -> bool:
-    return bool(paradigms) and all(
+    """EKI says so explicitly. An entry without a form table (kokakool,
+    kindad) isn't invariant — its forms are just not listed."""
+    return any(p.word_class == "muutumatu" for p in paradigms) and all(
         p.word_class == "muutumatu" or not p.forms for p in paradigms
     )
+
+
+def has_forms(paradigms: list[Paradigm]) -> bool:
+    return any(p.forms for p in paradigms) or is_invariant(paradigms)
+
+
+def borrow_forms(
+    dictionary: Dictionary, word: str, analyses: list[list[tuple[str, str]]]
+) -> tuple[str, list[Paradigm]]:
+    """(base word, paradigms) for a noun EKI gives no forms for.
+
+    A compound declines like its last part: checked on 259 compounds that
+    EKI does list, no exceptions. Without a prefix the base must have the
+    word as its plural: põhjuseta is a form of põhjus, but not that one.
+    """
+    word = word.strip().lower()
+    found = dictionary.lookup_many([base for bases in analyses for _, base in bases])
+    sources: list[str] = []
+    borrowed: list[Paradigm] = []
+    for bases in analyses:
+        for prefix, base in bases:
+            nouns = [
+                p for p in found[base]
+                if p.word_class == "noomen" and p.forms
+                and (word.startswith(prefix) if prefix else word in p.slot("PlN"))
+            ]
+            if nouns:
+                sources += [base] if base not in sources else []
+                borrowed += [
+                    Paradigm(prefix + p.word, p.word_class, {
+                        code: [prefix + v for v in values] for code, values in p.forms.items()
+                    })
+                    for p in nouns
+                ]
+                break
+    return " / ".join(sources), borrowed
 
 
 # A word that lives in the plural (püksid, kaerahelbed) is written on the
@@ -217,17 +255,21 @@ def allowed_forms(paradigms: list[Paradigm], verb: bool) -> list[list[str]]:
 
 
 def check_forms(
-    word: str, verb: bool, forms: list[str], paradigms: list[Paradigm], labels
+    word: str, verb: bool, forms: list[str], paradigms: list[Paradigm], labels,
+    base: str = "",
 ) -> tuple[list[str], list[str]]:
     """(rejections, warnings) for one word's forms.
 
     A word missing from the dictionary is only a warning: a rare compound
     may well be absent, and it can't be forbidden. A form that disagrees
     with the dictionary is a rejection, along with what the dictionary
-    considers correct.
+    considers correct. base — the word the paradigms were borrowed from.
     """
+    source = f"it declines like {base}, which" if base else "the dictionary"
     if not paradigms:
         return [], [f"{word}: not in the EKI dictionary — forms not verified"]
+    if not has_forms(paradigms):
+        return [], [f"{word}: EKI lists no forms for it — forms not verified"]
     classes = {p.word_class for p in paradigms}
     if verb and "verb" not in classes:
         return [f"{word}: pos is глагол, but the dictionary has no verb '{word}'"], []
@@ -239,19 +281,26 @@ def check_forms(
     warnings: list[str] = []
     expected = canonical(paradigms, verb)
     allowed = allowed_forms(paradigms, verb)
+    name = word.strip().lower()
+    plural_word = not verb and name not in {v.lower() for v in expected[0]}
     for i, form in enumerate(forms):
         label = labels[i] if i < len(labels) else f"form {i + 1}"
         if not expected[i]:
             if i == 3:
                 problems.append(
-                    f"{word}: the dictionary has no partitive plural — send 3 forms"
+                    f"{word}: {source} has no partitive plural — send 3 forms"
                 )
             else:
                 warnings.append(f"{word}: the dictionary lists no {label}")
             continue
         if form.strip().lower() not in {v.lower() for v in allowed[i]}:
+            right = expected[i]
+            if plural_word and i < 3:
+                right = [v for p in paradigms if name in p.slot("PlN")
+                         for v in p.slot(PLURAL_OF[NOUN_CODES[i]])] or right
             problems.append(
-                f"{word}: {label} '{form}' — the dictionary has "
-                + " ~ ".join(expected[i])
+                f"{word}: {label} '{form}' — "
+                + (f"it declines like {base}: " if base else "the dictionary has ")
+                + " ~ ".join(dict.fromkeys(right))
             )
     return problems, warnings

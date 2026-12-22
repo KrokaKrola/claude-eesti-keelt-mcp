@@ -49,9 +49,26 @@ def test_plural_only_word_may_be_written_in_the_plural():
                        PUKSID, NOUN_LABELS) == ([], [])
 
 
+def test_plural_word_is_corrected_with_plural_forms():
+    wrong, _ = check_forms("püksid", False, ["Püksid", "pükside", "pükse"],
+                           PUKSID, NOUN_LABELS)
+    assert wrong == ["püksid: 2-я форма (генитив) 'pükside' — the dictionary has pükste"]
+
+
 def test_unknown_word_only_warns():
     wrong, unsure = check_forms("kaerahelbepuuder", False, ["a", "b", "c"], [], NOUN_LABELS)
     assert wrong == [] and "not in the EKI dictionary" in unsure[0]
+
+
+def test_entry_without_a_form_table_is_not_invariant():
+    """kokakool was announced as 'invariant: send 1 form'."""
+    bare = [Paradigm("kokakool", "", {})]
+    assert not ekilex.is_invariant(bare) and not ekilex.has_forms(bare)
+    assert ekilex.is_invariant(EDASI)
+    assert ekilex.is_invariant([Paradigm("kõrval", "muutumatu", {"ID": ["kõrval"]}),
+                                Paradigm("kõrval", "", {})])
+    wrong, unsure = check_forms("kokakool", False, ["a", "b", "c"], bare, NOUN_LABELS)
+    assert wrong == [] and "not verified" in unsure[0]
 
 
 def test_pos_mismatch_is_named():
