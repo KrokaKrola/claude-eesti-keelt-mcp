@@ -41,6 +41,13 @@ Default course path (unless the user gives another): `kursuse eesti keel::A2`, o
 - `ex` — still **three pairs, never four**: example N shows form N (`ex[0]` uses form 1, `ex[1]` form 2, `ex[2]` form 3). The 4th form is deliberately example-free — it is asked for as a bare form, and the deck-02 note for it carries no example. These pairs land on the deck-01 card and are reused on the matching deck-02 notes.
 - `sentence` — a brand-new sentence for deck 03, different wording from `ex`, normal capitalization.
 
+**Synonyms: `ru` must tell the words apart.** The RU→ET card shows only the Russian field, so with `шум` on two words the learner can't know which one is asked for. If a meaning in `ru` is already on another word's card, `topic_write` rejects the call and names that word. Then:
+
+- add a hint in brackets saying **when** this word is used: `müra` — `шум (машины, техника)`, `lärm` — `шум, гам (кричат люди)`. The hint is Russian and never contains the answer;
+- if the two words really mean the same (`kelner` / `ettekandja`), name the other one: `официант (не kelner)`;
+- write examples where only this word fits. «Из-за шума не могу спать» works for both and teaches no difference;
+- a warning `no hint on the card of X` means the older card is still ambiguous: tell the user and offer a hint for it. Don't change old cards without their yes.
+
 The server checks the forms actually appear in their examples and warns (by lemma, so `algama` in «Kool algab kell kaheksa» passes). A warning doesn't block the write; read it and decide.
 
 **Tags are derived, not supplied:** level from the course path, topic words from the topic name (`"09. Vaba aeg"` → `aeg`, `vaba`), part of speech from `pos`, `lause` on deck 03. These are what `vocab_pool` filters on later.

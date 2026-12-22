@@ -296,13 +296,16 @@ class Vocab:
 
     def _headwords(self) -> set[str]:
         """Case is folded in Python: SQLite's lower() only knows ASCII."""
+        return {headword.strip().lower() for headword, _ru in self.prompts()}
+
+    def prompts(self) -> list[tuple[str, str]]:
+        """(word, Russian field) of every dictionary card."""
         marks = ",".join("?" * len(WORD_CARD_NOTETYPES))
-        return {
-            headword.strip().lower() for (headword,) in self.con.execute(
-                f"select headword from entry where notetype in ({marks})",
-                WORD_CARD_NOTETYPES,
-            )
-        }
+        return self.con.execute(
+            "select headword, coalesce(ru, '') from entry"
+            f" where notetype in ({marks}) order by note_id",
+            WORD_CARD_NOTETYPES,
+        ).fetchall()
 
     # --- palette ----------------------------------------------------------
     def pool(

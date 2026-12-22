@@ -272,3 +272,15 @@ def test_word_paradigm_borrows_forms_and_says_so(eki):
     assert "taken from kool" in out and "taken from kinnas" in out
     assert "kindad / kinnaste" in out
     assert "põhjuseta — in EKI, but without forms" in out
+
+
+def test_synonym_prompt_stops_the_write(eki, anki_calls):
+    server.vocab_check(words=["x"])  # opens the index
+    server._con.execute(
+        "insert into entry (note_id, notetype, deck, topics, ru, headword, et_raw,"
+        " examples, is_phrase, mod) values"
+        " (1, 'Estonian 3 Forms', 'd', '[]', 'мох / лишайник', 'Samblik', '', '[]', 0, 0)"
+    )
+    out = write_words(SAMMAL)
+    assert "also fits samblik 'мох / лишайник'" in out and anki_calls == []
+    assert "dry run" in write_words({**SAMMAL, "ru": "мох (в лесу)"}, dry_run=True)

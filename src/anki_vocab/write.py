@@ -279,6 +279,7 @@ def build_topic(
     dose_history: tuple[int, list[str]] = (0, []),
     form_check: Callable[[list[dict]], tuple[list[str], list[str]]] | None = None,
     spell_check: Callable[[list[str]], list[tuple[str, str]]] | None = None,
+    prompt_check: Callable[[list[dict]], tuple[list[str], list[str]]] | None = None,
 ) -> tuple[list[Batch], list[str], Dose]:
     """Words → three note batches, warnings and a dose report.
 
@@ -312,6 +313,10 @@ def build_topic(
         # wrong form on a card gets memorized and then has to be fixed in memory.
         wrong, unsure = form_check(clean)
         problems += wrong
+        warnings += unsure
+    if prompt_check is not None:
+        ambiguous, unsure = prompt_check(clean)
+        problems += ambiguous
         warnings += unsure
     if spell_check is not None:
         problems += [
@@ -566,6 +571,7 @@ def write_topic(
     repeat_check: Callable[[list[str], set[str]], list] | None = None,
     spell_check: Callable[[list[str]], list[tuple[str, str]]] | None = None,
     form_check: Callable[[list[dict]], tuple[list[str], list[str]]] | None = None,
+    prompt_check: Callable[[list[dict]], tuple[list[str], list[str]]] | None = None,
     dose_history: tuple[int, list[str]] = (0, []),
     dry_run: bool = False,
 ) -> tuple[str, Dose]:
@@ -577,7 +583,7 @@ def write_topic(
     """
     batches, warnings, dose = build_topic(
         course, topic, words, form_in_example, novel_words, dose_history, form_check,
-        spell_check,
+        spell_check, prompt_check,
     )
     # Counted here too, not only in text_check: that one checks a draft and
     # may not be called at all — while this receives exactly what goes into

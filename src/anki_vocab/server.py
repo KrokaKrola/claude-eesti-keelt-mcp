@@ -31,6 +31,7 @@ from .config import COLLECTION, COURSE, DATA_DIR, INDEX, PROJECT_ROOT
 from .index import ensure_fresh, open_index
 from .lemma import Lemmatizer
 from .parse import words as split_words
+from .prompts import check_prompts
 from .query import (
     KNOWN,
     SEEN,
@@ -789,6 +790,10 @@ def _checkable(vocab: Vocab, text: str) -> list[str]:
         "shows the right one — take the forms from word_paradigm first. "
         "Nothing is written either when that dictionary is unavailable or when "
         "a word or an example contains a likely typo; the reply gives the reason. "
+        "A ru that shares a meaning with another card needs a hint in brackets "
+        "telling the words apart: 'шум (машины, техника)' for müra, 'шум, гам "
+        "(кричат люди)' for lärm; without it the call is rejected and names "
+        "the other word. "
         "confirmed_words — words found in no dictionary that the learner "
         "explicitly told you to add anyway; ask first, never fill it in yourself. "
         "Up to 25 words per call. Validation runs before the write: on bad "
@@ -836,6 +841,7 @@ def topic_write(
                 repeat_check=seek_repeats,
                 spell_check=_spell_check(vocab, unlisted),
                 form_check=seek_forms,
+                prompt_check=lambda clean: check_prompts(clean, vocab.prompts()),
                 dose_history=vocab.dose_history(dose_key),
                 dry_run=dry_run,
             )
